@@ -18,8 +18,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Com
   - Added end-to-end feature and user journey documentation for both **PGMS Console** (Journeys A–K) and **PGMS Resident** (Journeys L–R) in [docs/user-journeys.md](./docs/user-journeys.md).
   - Added prioritized production-readiness engineering task list (P0–P2) in [docs/production-readiness-checklist.md](./docs/production-readiness-checklist.md).
   - Added root application changelog ([CHANGELOG.md](./CHANGELOG.md)).
+- **Multi-Agent Engineering & Repository Standards:**
+  - Added canonical [`AGENTS.md`](./AGENTS.md) plus thin tool adapters ([`CLAUDE.md`](./CLAUDE.md), [`.cursor/rules/pgms.mdc`](./.cursor/rules/pgms.mdc), [`.github/copilot-instructions.md`](./.github/copilot-instructions.md)) establishing monorepo boundaries, cross-layer change order, design token rules, and doc-sync expectations.
+  - Added root [`.gitignore`](./.gitignore) and unified verification runner [`scripts/check.sh`](./scripts/check.sh) (`--backend`, `--flutter`, or full suite).
 
 ### Changed
+- **Root Entrypoint ([`README.md`](./README.md)):** Replaced the stub with a monorepo overview, quick-start commands, and links to docs and agent guidelines.
 - **Shared Theme & Widgets (`packages/pgms_core`):**
   - Updated [`app_theme.dart`](./packages/pgms_core/lib/src/theme/app_theme.dart) to wire `AppColors`, `AppSemanticColors`, `AppTypography`, `AppShapes`, and `AppElevation` into `AppTheme.light()` and `AppTheme.dark()`.
   - Updated shared widgets ([`section_card.dart`](./packages/pgms_core/lib/src/widgets/section_card.dart), [`states.dart`](./packages/pgms_core/lib/src/widgets/states.dart), [`status_chip.dart`](./packages/pgms_core/lib/src/widgets/status_chip.dart)) to consume semantic theme tokens.

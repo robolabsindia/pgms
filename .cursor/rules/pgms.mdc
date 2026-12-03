@@ -1,0 +1,6 @@
+---
+description: Canonical PGMS repository engineering rules shared across all AI coding agents
+alwaysApply: true
+---
+
+Read and follow `AGENTS.md` at the repository root as the single source of truth for architecture boundaries, cross-layer change order, design tokens, verification commands, and documentation updates.
