@@ -110,7 +110,7 @@ Owners implicitly hold every permission. Managers and staff are gated in both `A
 
 1. **Restore Session:** On launch, `AuthBloc` dispatches `AuthStarted`, reads stored tokens, and validates via `/auth/me`. If missing/expired, the user lands on `LoginScreen`.
 2. **Sign In (Existing Account):**
-   - Form pre-fills demo owner credentials (`owner@pgms.dev` / `owner123`), with demo account hints shown for Owner and Manager.
+   - Form starts with empty email and password fields; no demo credentials are pre-filled or displayed in the UI.
    - User enters email & password (with show/hide toggle and inline validation: valid email, password >= 6 chars) and taps **Sign in**.
    - On success, tokens persist to `TokenStore`, `WorkspaceBloc` loads properties, and the user enters `AdminShell`.
 3. **Create Organisation (New Owner Registration):**
@@ -426,7 +426,7 @@ flowchart TD
 
 1. **Session Restore:** On launch, `AuthBloc` checks stored credentials via `AuthStarted`. Valid tokens open `TenantShell` and dispatch `ResidentLoadRequested`; invalid/missing sessions show `LoginScreen`.
 2. **Sign In (`LoginScreen`):**
-   - Pre-fills demo resident credentials (`aarav@example.com` / `tenant123`) and displays a demo hint banner below the button.
+   - Form starts with empty email and password fields; no demo credentials are pre-filled or displayed in the UI.
    - Includes validated email and password inputs with show/hide password toggle.
    - Displays inline error feedback if authentication fails.
 
@@ -525,7 +525,7 @@ flowchart TD
 
 | Module | Screen / File | Key Capabilities |
 |---|---|---|
-| **Auth & App Root** | `app.dart`, `login_screen.dart`, `auth_bloc.dart` | Session restore, email/password sign-in, demo resident hint, theme mode follow-system |
+| **Auth & App Root** | `app.dart`, `login_screen.dart`, `auth_bloc.dart` | Session restore, email/password sign-in with empty fields, theme mode follow-system |
 | **Shell & State** | `tenant_shell.dart`, `resident_bloc.dart` | 5-tab `NavigationBar` (`IndexedStack`), tab-0 auto-refresh, 6-endpoint parallel snapshot + derived dues/meal/ticket state |
 | **Home Hub** | `home_screen.dart` | Dues hero card with due chip & pay CTA, next meal + pending RSVP card, 4 quick actions, stay snapshot, open tickets preview, latest notice |
 | **Billing & Checkout** | `ledger_screen.dart`, `pay_rent_sheet.dart` | Outstanding/paid KPIs, invoice list & detail breakdown (line items, fines, discounts), partial/full mock checkout (`upi`/`card`/`netbanking`), receipt confirmation, payment history |

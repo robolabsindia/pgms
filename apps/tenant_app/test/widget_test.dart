@@ -171,7 +171,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Sign in'), findsWidgets);
-      expect(find.text('aarav@example.com'), findsOneWidget);
+      expect(
+        tester.widget<TextFormField>(find.byType(TextFormField).at(0)).controller!.text,
+        isEmpty,
+      );
+      expect(
+        tester.widget<TextFormField>(find.byType(TextFormField).at(1)).controller!.text,
+        isEmpty,
+      );
+      expect(find.text('aarav@example.com'), findsNothing);
     });
 
     testWidgets('signs in and lands on the home tab', (tester) async {
