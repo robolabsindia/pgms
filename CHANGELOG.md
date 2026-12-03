@@ -38,6 +38,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Com
   - `packages/pgms_core/CHANGELOG.md`
   - `packages/pgms_core/LICENSE`
 
+### Fixed
+- **Login screens (`apps/admin_app`, `apps/tenant_app`):** Removed the demo credential hints shown in the UI, the pre-filled demo email/password values, and tenant-side autofill hints. Both sign-in forms now start with empty fields.
+
 ---
 
 ## [1.0.0+1 / 0.1.0] — MVP+ Baseline

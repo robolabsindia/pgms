@@ -124,7 +124,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sign in'), findsOneWidget);
-    expect(find.text('Demo accounts'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(find.byType(TextFormField).at(0)).controller!.text,
+      isEmpty,
+    );
+    expect(
+      tester.widget<TextFormField>(find.byType(TextFormField).at(1)).controller!.text,
+      isEmpty,
+    );
+    expect(find.textContaining('owner@pgms.dev'), findsNothing);
   });
 
   testWidgets('signs in and lands on the dashboard', (tester) async {
@@ -161,6 +169,8 @@ void main() {
     await tester.pumpWidget(PgmsAdminApp(services: services));
     await tester.pumpAndSettle();
 
+    await tester.enterText(find.byType(TextFormField).first, 'owner@pgms.dev');
+    await tester.enterText(find.byType(TextFormField).last, 'owner123');
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
 

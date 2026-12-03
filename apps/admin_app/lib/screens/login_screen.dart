@@ -12,8 +12,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController(text: 'owner@pgms.dev');
-  final _password = TextEditingController(text: 'owner123');
+  final _email = TextEditingController();
+  final _password = TextEditingController();
   final _orgName = TextEditingController();
   final _fullName = TextEditingController();
   bool _registering = false;
@@ -179,29 +179,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Text(_registering
                               ? 'I already have an account'
                               : 'New here? Create an organisation'),
-                        ),
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Demo accounts',
-                                  style: theme.textTheme.labelLarge
-                                      ?.copyWith(fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Owner · owner@pgms.dev / owner123\n'
-                                'Manager · manager@pgms.dev / manager123',
-                                style: theme.textTheme.bodySmall
-                                    ?.copyWith(color: scheme.onSurfaceVariant),
-                              ),
-                            ],
-                          ),
                         ),
                       ],
                     ),
