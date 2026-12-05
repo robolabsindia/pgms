@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, time
 
 from fastapi import APIRouter, Query, UploadFile
 from sqlalchemy import func, select
@@ -501,6 +501,26 @@ def meal_headcount(
     return results
 
 
+# Wall-clock serving times default by meal type when the planner leaves the
+# field blank. Meals use local time (the same clock as date.today()).
+DEFAULT_SERVES_AT = {"breakfast": "08:00", "lunch": "13:00", "dinner": "20:00"}
+
+
+def _meal_now() -> datetime:
+    return datetime.now()
+
+
+def _meal_serving_at(served_on: date, serves_at: str | None, meal_type: str) -> datetime:
+    wall_clock = (serves_at or "").strip() or DEFAULT_SERVES_AT.get(meal_type, "23:59")
+    return datetime.combine(served_on, time.fromisoformat(wall_clock))
+
+
+def _reject_past_meal(served_on: date, serves_at: str | None, meal_type: str) -> None:
+    """Reject meals whose serving time has already passed."""
+    if _meal_serving_at(served_on, serves_at, meal_type) < _meal_now():
+        raise conflict("Cannot plan a meal for a past serving time")
+
+
 @router.get("/meals", response_model=list[MealPlanOut])
 def list_meals(
     db: DbSession,
@@ -551,6 +571,7 @@ def create_meal(payload: MealPlanCreate, db: DbSession, user: AdminUser) -> Meal
     prop = db.get(Property, payload.property_id)
     if prop is None or prop.org_id != org_id:
         raise not_found("Property")
+    _reject_past_meal(payload.served_on, payload.serves_at, payload.meal_type)
     clash = db.scalar(
         select(MealPlan).where(
             MealPlan.property_id == payload.property_id,
@@ -577,6 +598,9 @@ def update_meal(
     changes = payload.model_dump(exclude_unset=True)
     served_on = changes.get("served_on", meal.served_on)
     meal_type = changes.get("meal_type", meal.meal_type)
+    serves_at = changes.get("serves_at", meal.serves_at)
+    if any(key in changes for key in ("served_on", "meal_type", "serves_at")):
+        _reject_past_meal(served_on, serves_at, meal_type)
     if served_on != meal.served_on or meal_type != meal.meal_type:
         clash = db.scalar(
             select(MealPlan).where(

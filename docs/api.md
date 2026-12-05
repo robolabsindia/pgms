@@ -172,8 +172,8 @@ subtract from the ticket cost as they are created and deleted.
 | `GET` | `/meals` | Optional `property_id`, `from`, `to`. Tenants see only published meals at their property from today onward |
 | `GET` | `/meals/headcount` | Optional `day`, `property_id` — joining / skipping / no-reply counts per meal |
 | `GET` | `/meals/{id}` | Detail with the caller's own RSVP |
-| `POST` | `/meals` | `property_id`, `served_on`, `meal_type` (`breakfast`/`lunch`/`dinner`), `title`, `menu`, `notes`, `serves_at`, `rsvp_deadline?`, `is_published`. One meal per property/day/type |
-| `PATCH` | `/meals/{id}` | Any of the create fields |
+| `POST` | `/meals` | `property_id`, `served_on`, `meal_type` (`breakfast`/`lunch`/`dinner`), `title`, `menu`, `notes`, `serves_at` (`HH:MM`), `rsvp_deadline?`, `is_published`. One meal per property/day/type; `409` if the serving day/time has already passed (blank `serves_at` defaults to 08:00 / 13:00 / 20:00 by type) |
+| `PATCH` | `/meals/{id}` | Any of the create fields; `409` if a scheduling change moves the meal into the past |
 | `DELETE` | `/meals/{id}` | Also removes its RSVPs |
 | `PUT` | `/meals/{id}/rsvp` | `status` (`joining`/`skipping`), `note?` — upserts; `409` past `rsvp_deadline` |
 | `DELETE` | `/meals/{id}/rsvp` | Clears the caller's RSVP |

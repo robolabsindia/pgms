@@ -7,6 +7,30 @@ import '../../services.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/confirm.dart';
 
+/// Wall-clock fallbacks matching the API when the planner leaves "Served at" blank.
+const _defaultServingTimes = {
+  'breakfast': '08:00',
+  'lunch': '13:00',
+  'dinner': '20:00',
+};
+
+/// True when the selected day or its serving time has already passed.
+bool _isPastMealSlot(DateTime day, String mealType, String servesAt) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final servingDay = DateTime(day.year, day.month, day.day);
+  if (servingDay.isBefore(today)) return true;
+
+  final raw = servesAt.trim();
+  final clock = raw.isEmpty ? _defaultServingTimes[mealType] ?? '23:59' : raw;
+  final parts = clock.split(':');
+  if (parts.length != 2) return false;
+  final hour = int.tryParse(parts[0]);
+  final minute = int.tryParse(parts[1]);
+  if (hour == null || minute == null || hour > 23 || minute > 59) return false;
+  return DateTime(day.year, day.month, day.day, hour, minute).isBefore(now);
+}
+
 /// Daily menu planner. Staff publish what the kitchen is cooking and watch the
 /// joining / skipping headcount so nothing gets wasted.
 class MealsScreen extends StatefulWidget {
@@ -143,7 +167,7 @@ class _MealsScreenState extends State<MealsScreen> {
           _DayBar(
             day: _day,
             isToday: isToday,
-            onPrevious: () => _shiftDay(-1),
+            onPrevious: isToday ? null : () => _shiftDay(-1),
             onNext: () => _shiftDay(1),
             onToday: isToday
                 ? null
@@ -203,7 +227,7 @@ class _DayBar extends StatelessWidget {
 
   final DateTime day;
   final bool isToday;
-  final VoidCallback onPrevious;
+  final VoidCallback? onPrevious;
   final VoidCallback onNext;
   final VoidCallback? onToday;
 
@@ -433,6 +457,14 @@ class _MealSheetState extends State<_MealSheet> {
   Future<void> _submit() async {
     if (_title.text.trim().length < 2) {
       showSnack(context, 'Enter a meal title', error: true);
+      return;
+    }
+    if (_isPastMealSlot(
+      widget.meal?.servedOn ?? widget.day,
+      _mealType,
+      _servesAt.text,
+    )) {
+      showSnack(context, 'Cannot plan a meal for a past serving time', error: true);
       return;
     }
     setState(() => _busy = true);
