@@ -18,6 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Com
   - Added end-to-end feature and user journey documentation for both **PGMS Console** (Journeys A–K) and **PGMS Resident** (Journeys L–R) in [docs/user-journeys.md](./docs/user-journeys.md).
   - Added prioritized production-readiness engineering task list (P0–P2) in [docs/production-readiness-checklist.md](./docs/production-readiness-checklist.md).
   - Added root application changelog ([CHANGELOG.md](./CHANGELOG.md)).
+- **Admin Console E2E Automation (`docs/`, `apps/admin_app/patrol_test/`):**
+  - Added feature-by-feature QA automation task plan in [docs/admin-automation-tasks.md](./docs/admin-automation-tasks.md) (`AT-01` through `AT-06`).
+  - Added modular Patrol E2E test suites in [`apps/admin_app/patrol_test/`](./apps/admin_app/patrol_test/) (`patrol_support.dart`, `auth_and_dashboard_test.dart`, `properties_rooms_test.dart`, `tenants_lifecycle_test.dart`, `billing_payments_test.dart`, `operations_test.dart`, and `finance_reports_settings_test.dart`) covering Auth/Dashboard, Properties/Buildings/Rooms, Tenants Onboarding/Detail, Billing/UPI/Payments/Receipts/Rent Rules, Operations (Tickets/Visitors/Notices/Meals/Staff), and Finance/Reports/Inbox/Audit/Settings/Sign-out.
 - **Multi-Agent Engineering & Repository Standards:**
   - Added canonical [`AGENTS.md`](./AGENTS.md) plus thin tool adapters ([`CLAUDE.md`](./CLAUDE.md), [`.cursor/rules/pgms.mdc`](./.cursor/rules/pgms.mdc), [`.github/copilot-instructions.md`](./.github/copilot-instructions.md)) establishing monorepo boundaries, cross-layer change order, design token rules, and doc-sync expectations.
   - Added root [`.gitignore`](./.gitignore) and unified verification runner [`scripts/check.sh`](./scripts/check.sh) (`--backend`, `--flutter`, or full suite).

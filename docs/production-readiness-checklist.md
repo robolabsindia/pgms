@@ -87,6 +87,6 @@
 - [ ] **Set up CI/CD pipelines**: automated `pytest`, `alembic check`, `flutter analyze`, `flutter test`, and signed build artifacts for Android/iOS.
 
 ### 12. End-to-End Integration Testing
-- [ ] **Populate `apps/admin_app/patrol_test/`** (currently empty) with Patrol E2E tests covering critical journeys: Login → Property/Room setup → Tenant Onboard/Admit/Transfer/Check-out → Generate Invoice/Record Payment/Void → Ticket Work Log → Visitor Check-in/Check-out → Staff Permissions.
-- [ ] **Wire `apps/tenant_app/patrol_test/` ([tenant_journey_test.dart](file:///Users/manimarankv/Desktop/projects/pgms/apps/tenant_app/patrol_test/tenant_journey_test.dart)) into CI** against a seeded test backend.
+- [x] **Populate `apps/admin_app/patrol_test/`** with feature-by-feature Patrol E2E suites (`auth_and_dashboard_test.dart` through `finance_reports_settings_test.dart`) mapped in [admin-automation-tasks.md](./admin-automation-tasks.md).
+- [ ] **Wire `apps/admin_app/patrol_test/` and `apps/tenant_app/patrol_test/` ([tenant_journey_test.dart](file:///Users/manimarankv/Desktop/projects/pgms/apps/tenant_app/patrol_test/tenant_journey_test.dart)) into CI** against a seeded test backend (including Transfer/Check-out & Staff Permission E2E variants).
 - [ ] **Add role-specific widget & API tests** verifying restricted staff (`guard`, `cook`, `warden`) cannot see or invoke unauthorized admin endpoints or UI actions.
