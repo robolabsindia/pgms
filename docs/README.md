@@ -22,6 +22,7 @@ pgms/
 
 - [getting-started.md](./getting-started.md) — prerequisites, backend setup, and running both Flutter apps
 - [user-journeys.md](./user-journeys.md) — complete feature breakdown and end-to-end user journeys for Admin Console & Resident App
+- [admin-automation-tasks.md](./admin-automation-tasks.md) — feature-by-feature E2E automation task plan mapped to `apps/admin_app/patrol_test/`
 - [production-readiness-checklist.md](./production-readiness-checklist.md) — prioritized P0/P1/P2 engineering checklist for production launch
 - [../CHANGELOG.md](../CHANGELOG.md) — platform-wide changelog across backend, shared package, and both apps
 - [features.md](./features.md) — feature inventory, API smoke tests, automated suites, and manual QA guide
