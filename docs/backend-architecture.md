@@ -724,7 +724,7 @@ message (`operations.py:554-562`). `MealResponse` is one RSVP per `(meal, tenant
 |---|---|
 | `GET /meals` | staff: org scope + optional property/date filters. tenants: only published meals at their property, from today unless `from` is given |
 | `GET /meals/{id}` | 404 for a tenant if the meal is another property's or unpublished |
-| `POST/PATCH/DELETE /meals` | admin; update re-checks the slot clash when day or type changes |
+| `POST/PATCH/DELETE /meals` | admin; update re-checks the slot clash when day or type changes. POST and scheduling PATCH return `409` when the serving moment is in the past; blank `serves_at` uses `DEFAULT_SERVES_AT` (08:00 / 13:00 / 20:00 by type) |
 | `PUT /meals/{id}/rsvp` | tenant only (403 otherwise); 409 once `rsvp_deadline` has passed; upsert `joining`/`skipping` + note |
 | `DELETE /meals/{id}/rsvp` | clears the caller's response |
 | `GET /meals/{id}/responses` | staff view with `tenant_name` |
@@ -897,7 +897,7 @@ tests/
   test_staff_access.py          20
   test_notifications.py         26
   test_visitors.py              15
-  test_meals.py                  8
+  test_meals.py                 13
   test_operations.py             4
   test_documents.py              4
   test_audit.py                  3

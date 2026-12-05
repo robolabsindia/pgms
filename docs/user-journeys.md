@@ -289,10 +289,11 @@ flowchart TD
 
 1. **Day-by-Day Menu Planner (`More → Meal planner`):**
    - Step through days with `<` / `>` buttons and a **Today** shortcut.
-   - Meals sort in service order (`Breakfast`, `Lunch`, `Dinner`).
+   - Meals sort in service order (`Breakfast`, `Lunch`, `Dinner`); the day stepper stops at today (no past days).
 2. **Publish / Edit / Delete Meals (`_MealSheet`):**
    - Requires single property scope for creation.
    - Configure meal type (`breakfast`, `lunch`, `dinner`), title, menu items, serve time (`serves_at`), notes, and **Publish to residents** switch (drafts stay hidden from `tenant_app`).
+   - Past slots are rejected: a meal whose day or serving time has passed cannot be published or rescheduled (blank serve time falls back to 08:00 / 13:00 / 20:00 by type). Editing title/menu/notes of an older meal is still allowed.
 3. **RSVP Headcounts & Roster (`_ResponsesSheet`):**
    - Each meal card shows live counts (`joining`, `skipping`, `no reply`).
    - Tap **Who is coming** to open the bottom sheet listing residents sorted by joining first, along with any dietary/meal notes they left.

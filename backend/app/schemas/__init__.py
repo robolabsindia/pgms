@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class ORMModel(BaseModel):
@@ -818,6 +818,20 @@ class AttendanceOut(ORMModel):
 MealType = Literal["breakfast", "lunch", "dinner"]
 RsvpStatus = Literal["joining", "skipping"]
 
+
+def _validate_serves_at(value: str | None) -> str | None:
+    """Serves-at is a local wall-clock time (HH:MM), not a timestamp."""
+    if not value:
+        return value
+    parts = value.split(":")
+    if len(parts) != 2 or any(not part.isdigit() for part in parts):
+        raise ValueError("serves_at must use HH:MM (24-hour) format")
+    hours, minutes = (int(part) for part in parts)
+    if hours > 23 or minutes > 59:
+        raise ValueError("serves_at must use HH:MM (24-hour) format")
+    return value
+
+
 class MealPlanCreate(BaseModel):
     property_id: str
     served_on: date
@@ -829,6 +843,12 @@ class MealPlanCreate(BaseModel):
     rsvp_deadline: datetime | None = None
     is_published: bool = True
 
+    @field_validator("serves_at")
+    @classmethod
+    def _check_serves_at(cls, value: str | None) -> str | None:
+        return _validate_serves_at(value)
+
+
 class MealPlanUpdate(BaseModel):
     served_on: date | None = None
     meal_type: MealType | None = None
@@ -838,6 +858,12 @@ class MealPlanUpdate(BaseModel):
     serves_at: str | None = Field(default=None, max_length=5)
     rsvp_deadline: datetime | None = None
     is_published: bool | None = None
+
+    @field_validator("serves_at")
+    @classmethod
+    def _check_serves_at(cls, value: str | None) -> str | None:
+        return _validate_serves_at(value)
+
 
 class MealResponseOut(ORMModel):
     id: str

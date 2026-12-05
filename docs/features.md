@@ -184,11 +184,11 @@ the kitchen cooks the right quantity.
 
 | Feature | Status | Where | Notes |
 |---|---|---|---|
-| Publish a meal (type, title, menu, serve time, notes) | **E2E** | `POST /meals` | Admin → More → Meal planner → **Add meal** |
+| Publish a meal (type, title, menu, serve time, notes) | **E2E** | `POST /meals` | Admin → More → Meal planner → **Add meal**; past days/serving times return `409` (blank serve time defaults to 08:00 / 13:00 / 20:00 by type) |
 | One meal per property / day / type | **E2E** | DB unique constraint | Duplicate slot returns `409` |
 | Draft vs published | **E2E** | `is_published` | Drafts are invisible to residents |
 | Day-by-day planner view | **E2E** | Admin `MealsScreen` | Previous / next day stepper + "Today" shortcut |
-| Edit a meal | **E2E** | `PATCH /meals/{id}` | Popup menu → Edit |
+| Edit a meal | **E2E** | `PATCH /meals/{id}` | Popup menu → Edit; scheduling changes into the past return `409`, other fields stay editable |
 | Delete a meal | **E2E** | `DELETE /meals/{id}` | Cascades its RSVPs |
 | Resident sees today's + upcoming menu | **E2E** | `GET /meals` | Scoped to the resident's property, published only |
 | One-tap RSVP (joining / skipping) | **E2E** | `PUT /meals/{id}/rsvp` | Upserts on repeat |
@@ -635,7 +635,7 @@ Backend coverage by file:
 | `test_billing.py` | 7 | Invoice generation, fines, payments, void, checkout |
 | `test_documents.py` | 4 | Upload, list per owner, download, owner-type guard |
 | `test_audit.py` | 3 | Mutation logging, secret redaction, read-only skip |
-| `test_meals.py` | 8 | Visibility, RSVP upsert, headcount, drafts, property scoping, role guard, duplicate slot, deadline, update/delete |
+| `test_meals.py` | 13 | Visibility, RSVP upsert, headcount, drafts, property scoping, role guard, duplicate slot, deadline, update/delete, past-day and past-serving-time rejection, reschedule guard, `HH:MM` validation |
 | `test_operations.py` | 4 | Tickets, notices, staff, attendance |
 | `test_properties_tenants.py` | 5 | Properties, rooms, beds, tenants, tenancies |
 | `test_admissions_lifecycle.py` | 15 | Available beds, admit/cancel, transfer, check-in, notice, check-out with deposit refund, tenancy events, tenant history, allocation view, double-admit 409, occupied-bed 409, role guards |

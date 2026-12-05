@@ -1,8 +1,19 @@
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
+
+from app.api.v1 import operations
+
+
+@pytest.fixture(autouse=True)
+def _early_meal_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep today's lunch in the future so existing scenarios are time-independent."""
+    monkeypatch.setattr(
+        operations, "_meal_now", lambda: datetime.combine(date.today(), time(0, 1))
+    )
 
 def _tenancy(client: TestClient, auth: dict, bed_id: str, tenant_id: str) -> None:
     response = client.post(
@@ -179,3 +190,109 @@ def test_meal_update_and_delete(
 
     assert client.delete(f"/api/v1/meals/{meal['id']}", headers=auth).status_code == 204
     assert client.get(f"/api/v1/meals/{meal['id']}", headers=auth).status_code == 404
+
+
+def test_cannot_plan_a_meal_for_a_past_day(
+    client: TestClient, auth: dict, property_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(operations, "_meal_now", lambda: datetime(2026, 12, 3, 20, 0))
+    response = client.post(
+        "/api/v1/meals",
+        headers=auth,
+        json={
+            "property_id": property_id,
+            "served_on": "2026-12-02",
+            "meal_type": "dinner",
+            "title": "Yesterday's dinner",
+            "serves_at": "20:00",
+        },
+    )
+    assert response.status_code == 409
+    assert "past" in response.json()["detail"].lower()
+
+
+def test_cannot_plan_breakfast_or_lunch_after_serving_time(
+    client: TestClient, auth: dict, property_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(operations, "_meal_now", lambda: datetime(2026, 12, 3, 20, 0))
+    for meal_type, serves_at in (("breakfast", "08:00"), ("lunch", "13:00"), ("breakfast", "")):
+        response = client.post(
+            "/api/v1/meals",
+            headers=auth,
+            json={
+                "property_id": property_id,
+                "served_on": "2026-12-03",
+                "meal_type": meal_type,
+                "title": f"Late {meal_type}",
+                "serves_at": serves_at,
+            },
+        )
+        assert response.status_code == 409, response.text
+        assert "past" in response.json()["detail"].lower()
+
+
+def test_can_plan_a_later_slot_today_or_any_slot_tomorrow(
+    client: TestClient, auth: dict, property_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(operations, "_meal_now", lambda: datetime(2026, 12, 3, 20, 0))
+    dinner = _meal(
+        client,
+        auth,
+        property_id,
+        served_on="2026-12-03",
+        meal_type="dinner",
+        serves_at="21:00",
+    )
+    assert dinner["serves_at"] == "21:00"
+    breakfast = _meal(
+        client,
+        auth,
+        property_id,
+        served_on="2026-12-04",
+        meal_type="breakfast",
+        serves_at="08:00",
+    )
+    assert breakfast["served_on"] == "2026-12-04"
+
+
+def test_cannot_reschedule_a_meal_into_the_past(
+    client: TestClient, auth: dict, property_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(operations, "_meal_now", lambda: datetime(2026, 12, 3, 20, 0))
+    meal = _meal(
+        client,
+        auth,
+        property_id,
+        served_on="2026-12-04",
+        meal_type="dinner",
+        serves_at="20:00",
+    )
+
+    monkeypatch.setattr(operations, "_meal_now", lambda: datetime(2026, 12, 5, 20, 0))
+    reschedule = client.patch(
+        f"/api/v1/meals/{meal['id']}", headers=auth, json={"serves_at": "18:00"}
+    )
+    assert reschedule.status_code == 409
+
+    # Editing non-scheduling fields of an older meal remains possible.
+    edit = client.patch(
+        f"/api/v1/meals/{meal['id']}", headers=auth, json={"title": "Dinner (edited)"}
+    )
+    assert edit.status_code == 200
+
+
+def test_rejects_invalid_serves_at_format(
+    client: TestClient, auth: dict, property_id: str
+) -> None:
+    response = client.post(
+        "/api/v1/meals",
+        headers=auth,
+        json={
+            "property_id": property_id,
+            "served_on": (date.today() + timedelta(days=1)).isoformat(),
+            "meal_type": "lunch",
+            "title": "Invalid time",
+            "serves_at": "25:00",
+        },
+    )
+    assert response.status_code == 422
