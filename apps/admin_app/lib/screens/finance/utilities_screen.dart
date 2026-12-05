@@ -32,7 +32,11 @@ class _UtilitiesScreenState extends State<UtilitiesScreen> {
   Future<List<UtilityReading>> _load() =>
       ServicesScope.of(context).finance.utilities(propertyId: _scopeId);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _add() async {
     final propertyId = _scopeId;

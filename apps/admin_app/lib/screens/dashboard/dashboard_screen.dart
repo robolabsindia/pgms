@@ -32,7 +32,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<Dashboard> _load() =>
       ServicesScope.of(context).dashboard.load(propertyId: _scopeId);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

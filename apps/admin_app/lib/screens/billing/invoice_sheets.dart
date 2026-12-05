@@ -46,9 +46,9 @@ class _UpiQrSheetState extends State<_UpiQrSheet> {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         child: AsyncView<UpiQr>(
           future: _future ?? ServicesScope.of(context).billing.upiQr(widget.invoice.id),
-          onRetry: () => setState(
-            () => _future = ServicesScope.of(context).billing.upiQr(widget.invoice.id),
-          ),
+          onRetry: () => setState(() {
+            _future = ServicesScope.of(context).billing.upiQr(widget.invoice.id);
+          }),
           builder: (context, qr) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -175,10 +175,10 @@ class _ReceiptSheetState extends State<_ReceiptSheet> {
         child: AsyncView<Receipt>(
           future: _future ??
               ServicesScope.of(context).billing.receipt(widget.paymentId),
-          onRetry: () => setState(
-            () => _future =
-                ServicesScope.of(context).billing.receipt(widget.paymentId),
-          ),
+          onRetry: () => setState(() {
+            _future =
+                ServicesScope.of(context).billing.receipt(widget.paymentId);
+          }),
           builder: (context, receipt) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,

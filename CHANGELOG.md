@@ -30,6 +30,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Com
 - **Documentation Index (`docs/README.md`):**
   - Updated [docs/README.md](./docs/README.md) with links to all documentation files, accurate dev schema/test suite references, and updated v1 scope notes.
 
+### Fixed
+- **Prevented `setState()` Returning a `Future` on Screen Reloads (`apps/admin_app`, `apps/tenant_app`):**
+  - Replaced arrow-function `setState(() => _future = _load())` / `_attendance` / `_inbox` / `upiQr` / `receipt` reload callbacks (which returned the assigned `Future` to `State.setState` and threw `FlutterError`) with synchronous block bodies across 22 files in `apps/admin_app` (starting from [`rooms_screen.dart`](./apps/admin_app/lib/screens/properties/rooms_screen.dart)) and [`notifications_screen.dart`](./apps/tenant_app/lib/screens/notices/notifications_screen.dart) in `apps/tenant_app`.
+  - Added a `RoomsScreen` refresh regression test in [`apps/admin_app/test/screen_test.dart`](./apps/admin_app/test/screen_test.dart).
+
 ### Removed
 - Removed untouched Flutter/Dart template placeholder files:
   - `apps/admin_app/README.md`

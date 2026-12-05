@@ -44,7 +44,11 @@ class _MealsScreenState extends State<MealsScreen> {
         to: _day,
       );
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   void _shiftDay(int days) {
     setState(() {

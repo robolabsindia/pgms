@@ -46,7 +46,11 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     return rows;
   }
 
-  void _reloadInbox() => setState(() => _inbox = _loadInbox());
+  void _reloadInbox() {
+    setState(() {
+      _inbox = _loadInbox();
+    });
+  }
 
   Future<void> _markRead(AppNotification row) async {
     if (row.isRead) return;

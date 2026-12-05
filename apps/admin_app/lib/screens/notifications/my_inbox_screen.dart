@@ -27,7 +27,11 @@ class _MyInboxScreenState extends State<MyInboxScreen> {
       .notifications
       .inbox(unread: _onlyUnread ? true : null);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _markAll() async {
     try {

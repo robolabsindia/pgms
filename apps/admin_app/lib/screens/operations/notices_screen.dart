@@ -36,7 +36,11 @@ class _NoticesScreenState extends State<NoticesScreen> {
         includeExpired: true,
       );
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _create({Notice? existing}) async {
     final propertyId = existing?.propertyId ?? _scopeId;

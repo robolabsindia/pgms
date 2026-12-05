@@ -52,7 +52,11 @@ class _TenantsScreenState extends State<TenantsScreen> {
         status: _status,
       );
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _onboard() async {
     final created = await showTenantForm(context, propertyId: _scopeId);

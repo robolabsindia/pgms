@@ -85,7 +85,9 @@ class _StaffScreenState extends State<StaffScreen> {
             status: status,
           );
       if (!mounted) return;
-      setState(() => _attendance = _loadAttendance());
+      setState(() {
+        _attendance = _loadAttendance();
+      });
     } on ApiException catch (error) {
       if (!mounted) return;
       showSnack(context, error.message, error: true);

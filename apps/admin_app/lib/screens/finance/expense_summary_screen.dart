@@ -46,7 +46,11 @@ class _ExpenseSummaryScreenState extends State<ExpenseSummaryScreen> {
     );
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   static ({DateTime start, DateTime end}) _monthRange(String period) {
     final parts = period.split('-');

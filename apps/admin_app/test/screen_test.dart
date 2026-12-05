@@ -3,6 +3,7 @@ import 'package:admin_app/blocs/workspace_bloc.dart';
 import 'package:admin_app/screens/more/activity_log_screen.dart';
 import 'package:admin_app/screens/more/reports_screen.dart';
 import 'package:admin_app/screens/more/more_screen.dart';
+import 'package:admin_app/screens/properties/rooms_screen.dart';
 import 'package:admin_app/services.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -198,6 +199,61 @@ void main() {
       expect(find.text('Resident snapshot'), findsOneWidget);
       expect(find.text('Deposits held'), findsOneWidget);
       expect(find.text('Meera Iyer'), findsOneWidget);
+    });
+  });
+
+  group('RoomsScreen', () {
+    testWidgets('refreshes rooms synchronously without returning a Future from setState',
+        (tester) async {
+      final adapter = await pumpScreen(
+        tester,
+        routes: {
+          'GET /properties': [propertyJson()],
+          'GET /properties/p1/rooms': [
+            {
+              'id': 'r1',
+              'property_id': 'p1',
+              'number': '101',
+              'floor': 1,
+              'room_type': 'shared',
+              'occupancy_type': 'double',
+              'max_occupants': 2,
+              'status': 'active',
+              'is_ac': false,
+              'base_rent': 8000.0,
+              'is_active': true,
+              'beds': [
+                {
+                  'id': 'b1',
+                  'room_id': 'r1',
+                  'label': '101-A',
+                  'status': 'vacant',
+                },
+              ],
+            },
+          ],
+        },
+        child: const RoomsScreen(),
+      );
+
+      final context = tester.element(find.byType(RoomsScreen));
+      context.read<WorkspaceBloc>().add(const WorkspaceLoadRequested());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Room 101'), findsOneWidget);
+      expect(
+        adapter.calls.where((call) => call == 'GET /properties/p1/rooms'),
+        hasLength(1),
+      );
+
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        adapter.calls.where((call) => call == 'GET /properties/p1/rooms'),
+        hasLength(2),
+      );
     });
   });
 }

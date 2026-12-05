@@ -27,7 +27,11 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
 
   Future<Invoice> _load() => ServicesScope.of(context).billing.invoice(widget.invoiceId);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _recordPayment(Invoice invoice) async {
     final recorded = await showModalBottomSheet<bool>(

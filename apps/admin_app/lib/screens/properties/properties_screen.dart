@@ -43,7 +43,11 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         search: _search.text.trim(),
       );
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   void _refreshWorkspace() =>
       context.read<WorkspaceBloc>().add(const WorkspaceLoadRequested());

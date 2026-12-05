@@ -122,7 +122,11 @@ class _TenancyRentCardState extends State<TenancyRentCard> {
         ),
       ),
     );
-    if (saved == true) setState(() => _future = _load());
+    if (saved == true) {
+      setState(() {
+        _future = _load();
+      });
+    }
   }
 
   @override
@@ -305,7 +309,9 @@ class _TenancyDepositCardState extends State<TenancyDepositCard> {
       await action();
       if (!mounted) return;
       showSnack(context, success);
-      setState(() => _future = _load());
+      setState(() {
+        _future = _load();
+      });
     } on ApiException catch (error) {
       if (!mounted) return;
       showSnack(context, error.message, error: true);

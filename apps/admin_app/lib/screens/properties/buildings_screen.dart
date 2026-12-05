@@ -36,7 +36,11 @@ class _BuildingsScreenState extends State<BuildingsScreen> {
     return (buildings, availability);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _openEditor([Building? building]) async {
     final saved = await showModalBottomSheet<bool>(

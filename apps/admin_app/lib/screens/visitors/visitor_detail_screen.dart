@@ -33,7 +33,11 @@ class _VisitorDetailScreenState extends State<VisitorDetailScreen> {
     return (visitor, logs);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _run(
     Future<void> Function(VisitorRepository repo) action,

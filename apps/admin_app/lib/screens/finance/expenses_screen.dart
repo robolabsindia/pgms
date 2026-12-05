@@ -37,7 +37,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         category: _category,
       );
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _add() async {
     final propertyId = _scopeId;

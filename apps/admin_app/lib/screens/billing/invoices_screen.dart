@@ -45,7 +45,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         status: _status,
       );
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _pickPeriod() async {
     final parts = _period.split('-');

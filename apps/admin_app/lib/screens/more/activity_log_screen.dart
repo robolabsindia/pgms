@@ -36,7 +36,11 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
         limit: _limit,
       );
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

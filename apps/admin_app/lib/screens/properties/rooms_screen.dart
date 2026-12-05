@@ -37,7 +37,9 @@ class _RoomsScreenState extends State<RoomsScreen> {
 
   void _reload() {
     if (_scopeId == null) return;
-    setState(() => _future = _load());
+    setState(() {
+      _future = _load();
+    });
   }
 
   Future<void> _addRoom() async {

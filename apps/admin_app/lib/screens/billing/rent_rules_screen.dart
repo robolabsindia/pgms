@@ -32,7 +32,11 @@ class _RentRulesScreenState extends State<RentRulesScreen> {
   Future<List<RentRule>> _load() =>
       ServicesScope.of(context).billing.rentRules(widget.propertyId);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _addRule() async {
     final saved = await showModalBottomSheet<bool>(
