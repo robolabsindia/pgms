@@ -35,9 +35,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Com
   - Replaced arrow-function `setState(() => _future = _load())` / `_attendance` / `_inbox` / `upiQr` / `receipt` reload callbacks (which returned the assigned `Future` to `State.setState` and threw `FlutterError`) with synchronous block bodies across 22 files in `apps/admin_app` (starting from [`rooms_screen.dart`](./apps/admin_app/lib/screens/properties/rooms_screen.dart)) and [`notifications_screen.dart`](./apps/tenant_app/lib/screens/notices/notifications_screen.dart) in `apps/tenant_app`.
   - Added a `RoomsScreen` refresh regression test in [`apps/admin_app/test/screen_test.dart`](./apps/admin_app/test/screen_test.dart).
 
-- **Login screens (`apps/admin_app`, `apps/tenant_app`):** Removed the demo credential hints shown in the UI, the pre-filled demo email/password values, and tenant-side autofill hints. Both sign-in forms now start with empty fields.
-- **Meal planner (`backend`, `apps/admin_app`):** Blocked publishing or rescheduling meals whose serving day/time has already passed (`409` from the API, inline guard in the admin sheet). Blank `serves_at` now falls back to 08:00 / 13:00 / 20:00 by meal type, and `HH:MM` format is validated.
-
 ### Removed
 - Removed untouched Flutter/Dart template placeholder files:
   - `apps/admin_app/README.md`
@@ -45,6 +42,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Com
   - `packages/pgms_core/README.md`
   - `packages/pgms_core/CHANGELOG.md`
   - `packages/pgms_core/LICENSE`
+
+### Fixed
+- **Login screens (`apps/admin_app`, `apps/tenant_app`):** Removed the demo credential hints shown in the UI, the pre-filled demo email/password values, and tenant-side autofill hints. Both sign-in forms now start with empty fields.
 
 ---
 
