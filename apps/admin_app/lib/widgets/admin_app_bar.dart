@@ -40,22 +40,27 @@ class AdminAppBar extends StatelessWidget implements PreferredSizeWidget {
 class PropertySwitcherButton extends StatelessWidget {
   const PropertySwitcherButton({super.key});
 
+  // PopupMenuButton skips onSelected when an item's value is null, so use a
+  // sentinel string and map it back to `null` (all properties) on selection.
+  static const _allPropertiesValue = '__all_properties__';
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return BlocBuilder<WorkspaceBloc, WorkspaceState>(
       builder: (context, state) {
-        return PopupMenuButton<String?>(
+        return PopupMenuButton<String>(
           tooltip: 'Switch property',
-          onSelected: (value) =>
-              context.read<WorkspaceBloc>().add(WorkspaceSelected(value)),
+          onSelected: (value) => context.read<WorkspaceBloc>().add(
+                WorkspaceSelected(value == _allPropertiesValue ? null : value),
+              ),
           itemBuilder: (context) => [
-            const PopupMenuItem<String?>(
-              value: null,
+            const PopupMenuItem<String>(
+              value: _allPropertiesValue,
               child: Text('All properties'),
             ),
             for (final property in state.properties)
-              PopupMenuItem<String?>(
+              PopupMenuItem<String>(
                 value: property.id,
                 child: Text(property.name),
               ),

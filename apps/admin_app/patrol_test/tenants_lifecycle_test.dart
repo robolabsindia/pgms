@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:patrol/patrol.dart';
 
 import 'patrol_support.dart';
@@ -17,7 +18,12 @@ void main() {
       expect($('Tenants'), findsWidgets);
       expect($('Aarav Sharma'), findsOneWidget);
 
-      await $('Active').tap();
+      await $(
+        find.ancestor(
+          of: find.text('Active'),
+          matching: find.byType(ChoiceChip),
+        ),
+      ).tap();
       await $.pumpAndSettle();
       expect($('Aarav Sharma'), findsOneWidget);
 
@@ -32,6 +38,7 @@ void main() {
 
       await enterLabeledField($, 'Full name', tenantName);
       await enterLabeledField($, 'Email', tenantEmail);
+      await dismissKeyboard($);
       await $('Continue').tap();
       await $.pumpAndSettle();
 
@@ -40,6 +47,13 @@ void main() {
       await $.pumpAndSettle();
 
       expect($('Assign a bed'), findsOneWidget);
+      if ($(DropdownButtonFormField<String>).exists) {
+        await $(DropdownButtonFormField<String>).tap();
+        await $.pumpAndSettle();
+        await $(RegExp(r'^Room .+ · Bed ')).first.tap();
+        await $.pumpAndSettle();
+        await dismissKeyboard($);
+      }
       await $('Finish').tap();
       await $.pumpAndSettle();
 

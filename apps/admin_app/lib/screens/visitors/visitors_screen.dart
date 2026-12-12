@@ -455,12 +455,21 @@ class _VisitorSheetState extends State<_VisitorSheet> {
   String? _error;
 
   static const _relations = ['friend', 'family', 'parent', 'colleague', 'delivery', 'other'];
+  bool _loaded = false;
 
   @override
   void initState() {
     super.initState();
     _tenantId = widget.initialTenantId;
-    _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loaded) {
+      _loaded = true;
+      _load();
+    }
   }
 
   @override

@@ -2,57 +2,33 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pgms_core/pgms_core.dart';
 
+import '../../blocs/mutation_status.dart';
+import '../../blocs/rooms_bloc.dart';
 import '../../blocs/workspace_bloc.dart';
-import '../../services.dart';
 import '../../widgets/admin_app_bar.dart';
-import '../../widgets/async_view.dart';
 import '../../widgets/confirm.dart';
 import 'room_editor.dart';
 
 /// Bed map for the selected property: rooms grouped by floor with live bed
-/// status, plus room/bed CRUD.
-class RoomsScreen extends StatefulWidget {
+/// status and CRUD driven by [RoomsBloc].
+class RoomsScreen extends StatelessWidget {
   const RoomsScreen({super.key});
 
   @override
-  State<RoomsScreen> createState() => _RoomsScreenState();
+  Widget build(BuildContext context) {
+    final initialScope = context.read<WorkspaceBloc>().state.scopeId;
+    return BlocProvider<RoomsBloc>(
+      create: (context) => RoomsBloc(context.read<PropertyRepository>())
+        ..add(RoomsScopeChanged(initialScope)),
+      child: const _RoomsView(),
+    );
+  }
 }
 
-class _RoomsScreenState extends State<RoomsScreen> {
-  Future<List<Room>>? _future;
-  String? _scopeId;
+class _RoomsView extends StatelessWidget {
+  const _RoomsView();
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final scopeId = context.watch<WorkspaceBloc>().state.scopeId;
-    if (scopeId != _scopeId) {
-      _scopeId = scopeId;
-      _future = _scopeId == null ? null : _load();
-    }
-  }
-
-  Future<List<Room>> _load() =>
-      ServicesScope.of(context).properties.rooms(_scopeId!);
-
-  void _reload() {
-    if (_scopeId == null) return;
-    setState(() {
-      _future = _load();
-    });
-  }
-
-  Future<void> _addRoom() async {
-    final created = await showRoomEditor(context, propertyId: _scopeId!);
-    if (created == true) _reload();
-  }
-
-  Future<void> _editRoom(Room room) async {
-    final changed = await showRoomEditor(context, propertyId: _scopeId!, room: room);
-    if (changed == true) _reload();
-  }
-
-  Future<void> _deleteRoom(Room room) async {
+  Future<void> _deleteRoom(BuildContext context, Room room) async {
     final confirmed = await confirmAction(
       context,
       title: 'Delete room ${room.number}?',
@@ -60,87 +36,121 @@ class _RoomsScreenState extends State<RoomsScreen> {
       confirmLabel: 'Delete',
       destructive: true,
     );
-    if (!confirmed || !mounted) return;
-    try {
-      await ServicesScope.of(context).properties.deleteRoom(room.id);
-      if (!mounted) return;
-      showSnack(context, 'Room ${room.number} deleted');
-      _reload();
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      showSnack(context, error.message, error: true);
-    }
+    if (!confirmed || !context.mounted) return;
+    context.read<RoomsBloc>().add(RoomDeleted(room));
   }
 
   @override
   Widget build(BuildContext context) {
     final workspace = context.watch<WorkspaceBloc>().state;
+    final scopeId = workspace.scopeId;
 
-    return Scaffold(
-      appBar: AdminAppBar(
-        title: 'Rooms & beds',
-        actions: [
-          if (_scopeId != null)
-            IconButton(
-              tooltip: 'Add room',
-              onPressed: _addRoom,
-              icon: const Icon(Icons.add_home_work_outlined),
+    return BlocListener<WorkspaceBloc, WorkspaceState>(
+      listenWhen: (previous, current) => previous.scopeId != current.scopeId,
+      listener: (context, state) {
+        context.read<RoomsBloc>().add(RoomsScopeChanged(state.scopeId));
+      },
+      child: BlocConsumer<RoomsBloc, RoomsState>(
+        listenWhen: (previous, current) =>
+            current.feedback != null &&
+            current.submitStatus != MutationStatus.failure &&
+            previous.feedback != current.feedback,
+        listener: (context, state) {
+          showSnack(context, state.feedback!, error: state.feedbackIsError);
+          context.read<RoomsBloc>().add(const RoomsFeedbackCleared());
+        },
+        builder: (context, state) {
+          final bloc = context.read<RoomsBloc>();
+
+          return Scaffold(
+            appBar: AdminAppBar(
+              title: 'Rooms & beds',
+              actions: [
+                if (scopeId != null)
+                  IconButton(
+                    tooltip: 'Add room',
+                    onPressed: () => showRoomEditor(context, propertyId: scopeId),
+                    icon: const Icon(Icons.add_home_work_outlined),
+                  ),
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: () {
+                    if (scopeId == null) return;
+                    bloc.add(RoomsScopeChanged(scopeId, refresh: true));
+                  },
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
             ),
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _reload,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: _scopeId == null
-          ? _PropertyPicker(properties: workspace.properties)
-          : AsyncView<List<Room>>(
-              future: _future ?? _load(),
-              onRetry: _reload,
-              isEmpty: (rooms) => rooms.isEmpty,
-              emptyTitle: 'No rooms yet',
-              emptyMessage: 'Add your first room to start assigning beds.',
-              emptyIcon: Icons.meeting_room_outlined,
-              emptyActionLabel: 'Add room',
-              onEmptyAction: _addRoom,
-              builder: (context, rooms) => RefreshIndicator(
-                onRefresh: () async => _reload(),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                  children: [
-                    _SummaryBar(rooms: rooms),
-                    const SizedBox(height: 12),
-                    for (final floor in _floors(rooms)) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8, top: 4),
-                        child: Text(
-                          floor == 0 ? 'Ground floor' : 'Floor $floor',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+            body: scopeId == null
+                ? _PropertyPicker(properties: workspace.properties)
+                : switch (state.status) {
+                    RoomsStatus.initial || RoomsStatus.loading
+                        when state.rooms.isEmpty =>
+                      const LoadingState(),
+                    RoomsStatus.failure when state.rooms.isEmpty => ErrorState(
+                        message: state.error ?? 'Could not load rooms',
+                        onRetry: () => bloc.add(RoomsScopeChanged(scopeId)),
+                      ),
+                    _ when state.rooms.isEmpty => EmptyState(
+                        title: 'No rooms yet',
+                        message: 'Add your first room to start assigning beds.',
+                        icon: Icons.meeting_room_outlined,
+                        actionLabel: 'Add room',
+                        onAction: () => showRoomEditor(context, propertyId: scopeId),
+                      ),
+                    _ => RefreshIndicator(
+                        onRefresh: () async {
+                          bloc.add(RoomsScopeChanged(scopeId, refresh: true));
+                          await waitForState(
+                            bloc,
+                            (next) =>
+                                !next.refreshing && next.status != RoomsStatus.loading,
+                          );
+                        },
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                          children: [
+                            _SummaryBar(rooms: state.rooms),
+                            const SizedBox(height: 12),
+                            for (final floor in _floors(state.rooms)) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8, top: 4),
+                                child: Text(
+                                  floor == 0 ? 'Ground floor' : 'Floor $floor',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
                               ),
+                              for (final room
+                                  in state.rooms.where((r) => r.floor == floor))
+                                _RoomCard(
+                                  room: room,
+                                  onEdit: () => showRoomEditor(
+                                    context,
+                                    propertyId: scopeId,
+                                    room: room,
+                                  ),
+                                  onDelete: () => _deleteRoom(context, room),
+                                ),
+                              const SizedBox(height: 8),
+                            ],
+                          ],
                         ),
                       ),
-                      for (final room in rooms.where((r) => r.floor == floor))
-                        _RoomCard(
-                          room: room,
-                          onEdit: () => _editRoom(room),
-                          onDelete: () => _deleteRoom(room),
-                          onChanged: _reload,
-                        ),
-                      const SizedBox(height: 8),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-      floatingActionButton: _scopeId == null
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _addRoom,
-              icon: const Icon(Icons.add),
-              label: const Text('Room'),
-            ),
+                  },
+            floatingActionButton: scopeId == null
+                ? null
+                : FloatingActionButton.extended(
+                    onPressed: () => showRoomEditor(context, propertyId: scopeId),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Room'),
+                  ),
+          );
+        },
+      ),
     );
   }
 
@@ -177,9 +187,11 @@ class _PropertyPicker extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.apartment_rounded),
               title: Text(property.name),
-              subtitle: Text(property.location.isEmpty ? 'No address' : property.location),
+              subtitle:
+                  Text(property.location.isEmpty ? 'No address' : property.location),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.read<WorkspaceBloc>().add(WorkspaceSelected(property.id)),
+              onTap: () =>
+                  context.read<WorkspaceBloc>().add(WorkspaceSelected(property.id)),
             ),
           ),
       ],
@@ -194,6 +206,7 @@ class _SummaryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
     final totalBeds = rooms.fold<int>(0, (sum, room) => sum + room.totalBeds);
     final occupied = rooms.fold<int>(0, (sum, room) => sum + room.occupiedBeds);
     final vacant = totalBeds - occupied;
@@ -214,7 +227,7 @@ class _SummaryBar extends StatelessWidget {
             label: 'Occupied',
             value: '$occupied',
             icon: Icons.person_outline,
-            tint: const Color(0xFF15803D),
+            tint: semantic.success,
           ),
         ),
         const SizedBox(width: 10),
@@ -223,7 +236,7 @@ class _SummaryBar extends StatelessWidget {
             label: 'Vacant',
             value: '$vacant',
             icon: Icons.event_available_outlined,
-            tint: const Color(0xFFB45309),
+            tint: semantic.warning,
             caption: '${rate.toStringAsFixed(0)}% full',
           ),
         ),
@@ -237,18 +250,17 @@ class _RoomCard extends StatelessWidget {
     required this.room,
     required this.onEdit,
     required this.onDelete,
-    required this.onChanged,
   });
 
   final Room room;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
-  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final semantic = AppSemanticColors.of(context);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -281,7 +293,7 @@ class _RoomCard extends StatelessWidget {
                 ),
                 StatusChip(
                   label: room.isFull ? 'Full' : '${room.vacantBeds} free',
-                  color: room.isFull ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                  color: room.isFull ? semantic.success : semantic.warning,
                   dense: true,
                 ),
                 PopupMenuButton<String>(
@@ -302,9 +314,8 @@ class _RoomCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final bed in room.beds)
-                  _BedChip(room: room, bed: bed, onChanged: onChanged),
-                _AddBedButton(room: room, onChanged: onChanged),
+                for (final bed in room.beds) _BedChip(room: room, bed: bed),
+                _AddBedButton(room: room),
               ],
             ),
           ],
@@ -315,18 +326,18 @@ class _RoomCard extends StatelessWidget {
 }
 
 class _BedChip extends StatelessWidget {
-  const _BedChip({required this.room, required this.bed, required this.onChanged});
+  const _BedChip({required this.room, required this.bed});
 
   final Room room;
   final Bed bed;
-  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.of(context);
     final color = switch (bed.status) {
-      'occupied' => const Color(0xFF15803D),
-      'maintenance' => const Color(0xFFB45309),
+      'occupied' => semantic.success,
+      'maintenance' => semantic.warning,
       _ => scheme.outline,
     };
 
@@ -368,7 +379,7 @@ class _BedChip extends StatelessWidget {
   }
 
   Future<void> _showBedSheet(BuildContext context) async {
-    final services = ServicesScope.of(context);
+    final roomsBloc = context.read<RoomsBloc>();
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -384,34 +395,29 @@ class _BedChip extends StatelessWidget {
             for (final status in const ['vacant', 'maintenance'])
               ListTile(
                 leading: Icon(
-                  status == 'vacant' ? Icons.check_circle_outline : Icons.build_outlined,
+                  status == 'vacant'
+                      ? Icons.check_circle_outline
+                      : Icons.build_outlined,
                 ),
                 title: Text('Mark ${titleCase(status)}'),
                 enabled: bed.status != status,
-                onTap: () async {
+                onTap: () {
                   Navigator.of(sheetContext).pop();
-                  try {
-                    await services.properties.updateBed(bed.id, {'status': status});
-                    onChanged();
-                  } on ApiException catch (error) {
-                    if (context.mounted) showSnack(context, error.message, error: true);
-                  }
+                  roomsBloc.add(BedStatusUpdated(bedId: bed.id, status: status));
                 },
               ),
             ListTile(
-              leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
               title: Text(
                 'Delete bed',
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-              onTap: () async {
+              onTap: () {
                 Navigator.of(sheetContext).pop();
-                try {
-                  await services.properties.deleteBed(bed.id);
-                  onChanged();
-                } on ApiException catch (error) {
-                  if (context.mounted) showSnack(context, error.message, error: true);
-                }
+                roomsBloc.add(BedDeleted(bed.id));
               },
             ),
           ],
@@ -422,10 +428,9 @@ class _BedChip extends StatelessWidget {
 }
 
 class _AddBedButton extends StatelessWidget {
-  const _AddBedButton({required this.room, required this.onChanged});
+  const _AddBedButton({required this.room});
 
   final Room room;
-  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -434,13 +439,8 @@ class _AddBedButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       onTap: () async {
         final label = await _promptLabel(context, room);
-        if (label == null || !context.mounted) return;
-        try {
-          await ServicesScope.of(context).properties.addBed(room.id, label: label);
-          onChanged();
-        } on ApiException catch (error) {
-          if (context.mounted) showSnack(context, error.message, error: true);
-        }
+        if (label == null || label.isEmpty || !context.mounted) return;
+        context.read<RoomsBloc>().add(BedAdded(roomId: room.id, label: label));
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

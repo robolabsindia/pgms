@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:patrol/patrol.dart';
 
 import 'patrol_support.dart';
@@ -24,8 +25,11 @@ void main() {
 
       final commentText = 'Patrol verified ${uniqueTag()}';
       await enterHintedField($, 'Add a comment…', commentText);
+      await dismissKeyboard($);
+      await $.scrollUntilVisible(finder: $('Post'));
       await $('Post').tap();
       await $.pumpAndSettle();
+      await $.scrollUntilVisible(finder: $(commentText));
       expect($(commentText), findsOneWidget);
 
       await navigateBack($);
@@ -42,6 +46,7 @@ void main() {
 
       await enterLabeledField($, 'Visitor name *', visitorName);
       await enterLabeledField($, 'Purpose', 'Automated verification');
+      await dismissKeyboard($);
       await $('Check in now').tap();
       await $.pumpAndSettle();
 
@@ -68,6 +73,7 @@ void main() {
       await $.pumpAndSettle();
       await enterLabeledField($, 'Title', noticeTitle);
       await enterLabeledField($, 'Message', 'Patrol test announcement body.');
+      await dismissKeyboard($);
       await $('Publish notice').tap();
       await $.pumpAndSettle();
       expect($(noticeTitle), findsOneWidget);
@@ -84,17 +90,18 @@ void main() {
       await $.tester.tapAt(const Offset(10, 40));
       await $.pumpAndSettle();
 
-      // Step +2 days forward (today & tomorrow have seeded slots).
-      await $(find.byTooltip('Next day')).tap();
-      await $.pumpAndSettle();
-      await $(find.byTooltip('Next day')).tap();
-      await $.pumpAndSettle();
+      // Step forward until we reach an empty day (seeded slots occupy today & tomorrow).
+      for (var i = 0; i < 6 && !$('Nothing planned').exists; i++) {
+        await $(find.byTooltip('Next day')).tap();
+        await $.pumpAndSettle();
+      }
 
       final mealTitle = 'Patrol Lunch ${uniqueTag()}';
       await $('Add meal').tap();
       await $.pumpAndSettle();
       await enterLabeledField($, 'Title', mealTitle);
       await enterLabeledField($, 'Menu', 'Jeera rice, dal tadka, curd');
+      await dismissKeyboard($);
       await $('Publish meal').tap();
       await $.pumpAndSettle();
       expect($(mealTitle), findsOneWidget);
@@ -108,7 +115,12 @@ void main() {
       expect($('Monthly payroll'), findsOneWidget);
       expect($('Lakshmi Devi'), findsOneWidget);
 
-      await $('Present').first.tap();
+      final presentChip = find.ancestor(
+        of: find.text('Present'),
+        matching: find.byType(ChoiceChip),
+      );
+      await $.scrollUntilVisible(finder: presentChip.first);
+      await $(presentChip.first).tap();
       await $.pumpAndSettle();
       expect($.tester.takeException(), isNull);
 

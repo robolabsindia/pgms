@@ -1,35 +1,23 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pgms_core/pgms_core.dart';
 
-import '../../services.dart';
+import '../../blocs/my_visitors_bloc.dart';
 
-/// Read-only list of the visitors registered against the resident.
-class MyVisitorsCard extends StatefulWidget {
+/// Read-only list of visitors registered against the resident, driven by [MyVisitorsBloc].
+class MyVisitorsCard extends StatelessWidget {
   const MyVisitorsCard({super.key});
-
-  @override
-  State<MyVisitorsCard> createState() => _MyVisitorsCardState();
-}
-
-class _MyVisitorsCardState extends State<MyVisitorsCard> {
-  Future<List<Visitor>>? _future;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _future ??= _load();
-  }
-
-  Future<List<Visitor>> _load() => ServicesScope.of(context).visitors.myVisitors();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return FutureBuilder<List<Visitor>>(
-      future: _future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+
+    return BlocBuilder<MyVisitorsBloc, MyVisitorsState>(
+      builder: (context, state) {
+        if (state.status == MyVisitorsStatus.initial ||
+            (state.status == MyVisitorsStatus.loading &&
+                state.visitors.isEmpty)) {
           return const SectionCard(
             title: 'Visitors',
             child: Padding(
@@ -44,18 +32,17 @@ class _MyVisitorsCardState extends State<MyVisitorsCard> {
             ),
           );
         }
-        if (snapshot.hasError) {
+        if (state.status == MyVisitorsStatus.failure &&
+            state.visitors.isEmpty) {
           return SectionCard(
             title: 'Visitors',
             child: Text(
-              snapshot.error is ApiException
-                  ? (snapshot.error as ApiException).message
-                  : 'Could not load visitors',
+              state.error ?? 'Could not load visitors',
               style: TextStyle(color: scheme.error),
             ),
           );
         }
-        final visitors = snapshot.data ?? const <Visitor>[];
+        final visitors = state.visitors;
         if (visitors.isEmpty) {
           return const SectionCard(
             title: 'Visitors',
@@ -65,7 +52,8 @@ class _MyVisitorsCardState extends State<MyVisitorsCard> {
         final onSite = visitors.where((v) => v.isOnSite).length;
         return SectionCard(
           title: 'Visitors',
-          subtitle: onSite == 0 ? '${visitors.length} on record' : '$onSite on site now',
+          subtitle:
+              onSite == 0 ? '${visitors.length} on record' : '$onSite on site now',
           child: Column(
             children: [
               for (final visitor in visitors)
@@ -78,7 +66,9 @@ class _MyVisitorsCardState extends State<MyVisitorsCard> {
                             ? Icons.person_pin_circle_outlined
                             : Icons.history_outlined,
                         size: 18,
-                        color: visitor.isOnSite ? scheme.primary : scheme.onSurfaceVariant,
+                        color: visitor.isOnSite
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -94,8 +84,10 @@ class _MyVisitorsCardState extends State<MyVisitorsCard> {
                             Text(
                               [
                                 visitor.visitorTypeLabel,
-                                if (visitor.isOnSite) 'on site ${visitor.durationLabel()}',
-                                if (!visitor.isOnSite) relativeTime(visitor.createdAt),
+                                if (visitor.isOnSite)
+                                  'on site ${visitor.durationLabel()}',
+                                if (!visitor.isOnSite)
+                                  relativeTime(visitor.createdAt),
                               ].join(' · '),
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: scheme.onSurfaceVariant,

@@ -2,8 +2,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pgms_core/pgms_core.dart';
 
+import '../../blocs/mutation_status.dart';
 import '../../blocs/resident_bloc.dart';
-import '../../services.dart';
 import '../../widgets/confirm.dart';
 
 /// Today's and upcoming meals for the resident's PG, with a joining/skipping
@@ -25,16 +25,22 @@ class MealsScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: BlocBuilder<ResidentBloc, ResidentState>(
+      body: BlocConsumer<ResidentBloc, ResidentState>(
+        listenWhen: (previous, current) =>
+            current.feedback != null && previous.feedback != current.feedback,
+        listener: (context, state) {
+          showSnack(context, state.feedback!, error: state.feedbackIsError);
+          context.read<ResidentBloc>().add(const ResidentActionFeedbackCleared());
+        },
         builder: (context, state) {
+          final residentBloc = context.read<ResidentBloc>();
           if (state.status == ResidentStatus.loading && state.snapshot == null) {
             return const LoadingState(label: 'Loading the menu');
           }
           if (state.status == ResidentStatus.error) {
             return ErrorState(
               message: state.error ?? 'Could not load the menu',
-              onRetry: () =>
-                  context.read<ResidentBloc>().add(const ResidentLoadRequested()),
+              onRetry: () => residentBloc.add(const ResidentLoadRequested()),
             );
           }
           final meals = state.snapshot?.meals ?? const <MealPlan>[];
@@ -55,8 +61,11 @@ class MealsScreen extends StatelessWidget {
 
           return RefreshIndicator(
             onRefresh: () async {
-              context.read<ResidentBloc>().add(const ResidentRefreshRequested());
-              await Future<void>.delayed(const Duration(milliseconds: 400));
+              residentBloc.add(const ResidentRefreshRequested());
+              await waitForState(
+                residentBloc,
+                (next) => next.status != ResidentStatus.loading,
+              );
             },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -65,7 +74,10 @@ class MealsScreen extends StatelessWidget {
                   _DayHeading(day: day),
                   const SizedBox(height: 8),
                   for (final meal in days[day]!) ...[
-                    _MealCard(meal: meal),
+                    _MealCard(
+                      meal: meal,
+                      busy: state.busyMealId == meal.id,
+                    ),
                     const SizedBox(height: 10),
                   ],
                   const SizedBox(height: 6),
@@ -117,21 +129,15 @@ class _DayHeading extends StatelessWidget {
   }
 }
 
-class _MealCard extends StatefulWidget {
-  const _MealCard({required this.meal});
+class _MealCard extends StatelessWidget {
+  const _MealCard({required this.meal, required this.busy});
 
   final MealPlan meal;
+  final bool busy;
 
-  @override
-  State<_MealCard> createState() => _MealCardState();
-}
-
-class _MealCardState extends State<_MealCard> {
-  bool _busy = false;
-
-  Future<void> _respond(String status) async {
-    final services = ServicesScope.of(context);
-    final current = widget.meal.myResponse?.status;
+  Future<void> _respond(BuildContext context, String status) async {
+    final bloc = context.read<ResidentBloc>();
+    final current = meal.myResponse?.status;
     if (current == status) {
       final cleared = await confirmAction(
         context,
@@ -140,39 +146,17 @@ class _MealCardState extends State<_MealCard> {
         confirmLabel: 'Clear',
       );
       if (!cleared) return;
-      setState(() => _busy = true);
-      try {
-        await services.meals.clearRsvp(widget.meal.id);
-        if (!mounted) return;
-        context.read<ResidentBloc>().add(const ResidentRefreshRequested());
-      } on ApiException catch (error) {
-        if (!mounted) return;
-        showSnack(context, error.message, error: true);
-      } finally {
-        if (mounted) setState(() => _busy = false);
-      }
+      bloc.add(ResidentMealRsvpCleared(meal.id));
       return;
     }
 
-    setState(() => _busy = true);
-    try {
-      await services.meals.rsvp(widget.meal.id, status: status);
-      if (!mounted) return;
-      showSnack(context, status == 'joining' ? 'See you at the table!' : 'Skipped this meal');
-      context.read<ResidentBloc>().add(const ResidentRefreshRequested());
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      showSnack(context, error.message, error: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    bloc.add(ResidentMealRsvpSubmitted(mealId: meal.id, status: status));
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final meal = widget.meal;
     final mine = meal.myResponse;
     final closed = meal.rsvpClosed;
 
@@ -282,8 +266,8 @@ class _MealCardState extends State<_MealCard> {
                       label: 'Joining',
                       icon: Icons.check_circle_outline_rounded,
                       selected: mine?.status == 'joining',
-                      busy: _busy,
-                      onTap: () => _respond('joining'),
+                      busy: busy,
+                      onTap: () => _respond(context, 'joining'),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -292,8 +276,8 @@ class _MealCardState extends State<_MealCard> {
                       label: 'Skipping',
                       icon: Icons.do_not_disturb_on_outlined,
                       selected: mine?.status == 'skipping',
-                      busy: _busy,
-                      onTap: () => _respond('skipping'),
+                      busy: busy,
+                      onTap: () => _respond(context, 'skipping'),
                     ),
                   ),
                 ],

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pgms_core/pgms_core.dart';
 import 'package:tenant_app/app.dart';
 import 'package:tenant_app/blocs/auth_bloc.dart';
+import 'package:tenant_app/blocs/inbox_bloc.dart';
 import 'package:tenant_app/blocs/resident_bloc.dart';
 import 'package:tenant_app/screens/billing/ledger_screen.dart';
 import 'package:tenant_app/screens/notices/notifications_screen.dart';
@@ -248,10 +249,22 @@ void main() {
       ));
 
       await tester.pumpWidget(
-        ServicesScope(
-          services: services,
-          child: BlocProvider<ResidentBloc>.value(
-            value: ResidentBloc(services)..add(const ResidentLoadRequested()),
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<NotificationRepository>.value(
+              value: services.notifications,
+            ),
+          ],
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<ResidentBloc>.value(
+                value: ResidentBloc(services)..add(const ResidentLoadRequested()),
+              ),
+              BlocProvider<InboxBloc>.value(
+                value: InboxBloc(services.notifications)
+                  ..add(const InboxLoadRequested()),
+              ),
+            ],
             child: const MaterialApp(home: NotificationsScreen()),
           ),
         ),

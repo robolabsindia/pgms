@@ -23,7 +23,11 @@ Follow strict layer ownership—**never duplicate logic across layers**:
    - **Important dev schema note:** `backend/app/main.py` currently uses `Base.metadata.create_all()` on startup and `scripts/start-backend.sh --reset` for seeded dev data. The two revisions in `backend/alembic/versions/` are legacy; **do not** run `alembic upgrade head` against a dev DB until Alembic reconciliation (P0 #4 in `docs/production-readiness-checklist.md`) is completed.
 2. **`packages/pgms_core/`** owns `ApiClient`, `TokenStore`, DTO models, domain repositories, `AppTheme`, `AppColors` / `AppSemanticColors` / `AppTypography` / `AppSpacing` / `AppShapes`, and shared widgets.
    - **Never** add raw `Dio` calls, duplicated model classes, or duplicated repositories inside `apps/admin_app/` or `apps/tenant_app/`. Put them in `pgms_core` first.
-3. **`apps/admin_app/` & `apps/tenant_app/`** own screens, navigation shells, and BLoCs (`AuthBloc`, `WorkspaceBloc`, `ResidentBloc`) consuming `pgms_core`.
+3. **`apps/admin_app/` & `apps/tenant_app/`** follow **Clean Architecture with strict BLoC state management**:
+   - **Data layer:** Lives in `packages/pgms_core/` repositories (`PropertyRepository`, `DashboardRepository`, `AccessRepository`, etc.), injected via `RepositoryProvider` / `MultiRepositoryProvider` and passed into BLoCs through constructor injection (Dependency Inversion).
+   - **State / Application layer (`lib/blocs/`):** **Always use BLoC (`Bloc` / `Cubit`) for all feature, async, filter, pagination, and mutation state.** Never call repositories (`ServicesScope.of(context)`) or use `FutureBuilder` / `AsyncView` inside UI widgets.
+   - **Presentation layer (`lib/screens/`, `lib/widgets/`):** Render state declaratively via `BlocBuilder`, `BlocSelector`, and `BlocListener` / `BlocConsumer` (`SnackBar` side effects, navigation). Use `StatefulWidget` only for purely ephemeral UI mechanics (`TextEditingController`, `TabController`, `GlobalKey<FormState>`, password visibility toggle).
+   - *(Migration note: Existing legacy `FutureBuilder`/`AsyncView` screens in `admin_app` are being migrated incrementally to dedicated BLoCs; any new or refactored module must use BLoC exclusively.)*
 
 ### Cross-Layer Change Order
 For features spanning API + mobile UI, work in this sequence (or across separate branches/worktrees per step):

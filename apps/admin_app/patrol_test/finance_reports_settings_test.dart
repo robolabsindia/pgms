@@ -36,13 +36,15 @@ void main() {
       // 2. Utilities meter reading.
       await openMoreEntry($, 'Utilities');
       expect($('Utilities'), findsWidgets);
+      final uniqueUnits = '2${uniqueTag().substring(3)}';
       await $('Add reading').tap();
       await $.pumpAndSettle();
-      await enterLabeledField($, 'Units', '120');
-      await enterLabeledField($, 'Rate / unit', '8');
+      await enterLabeledField($, 'Units', uniqueUnits);
+      await enterLabeledField($, 'Rate / unit', '9');
+      await dismissKeyboard($);
       await $('Save reading').tap();
       await $.pumpAndSettle();
-      expect($('120.0 units @ ₹8'), findsOneWidget);
+      expect($('$uniqueUnits.0 units @ ₹9'), findsOneWidget);
 
       await navigateBack($);
 
@@ -54,6 +56,7 @@ void main() {
       await $.pumpAndSettle();
       await enterLabeledField($, 'Name', assetName);
       await enterLabeledField($, 'Unit value', '4500');
+      await dismissKeyboard($);
       await $('Save asset').tap();
       await $.pumpAndSettle();
       expect($('$assetName × 1'), findsOneWidget);
@@ -77,7 +80,7 @@ void main() {
 
       // 5. My inbox & Activity log.
       await openMoreEntry($, 'My inbox');
-      expect($('Inbox'), findsOneWidget);
+      expect($('My inbox'), findsOneWidget);
       await navigateBack($);
 
       await openMoreEntry($, 'Activity log');

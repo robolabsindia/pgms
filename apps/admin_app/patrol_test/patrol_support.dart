@@ -89,12 +89,19 @@ Future<void> selectPropertyScope(
 
 /// Navigates back via the AppBar Back button (works on Android and iOS).
 Future<void> navigateBack(PatrolIntegrationTester $) async {
-  final backByTooltip = find.byTooltip('Back');
-  if (backByTooltip.evaluate().isNotEmpty) {
-    await $(backByTooltip).tap();
+  final backButton = find.byType(BackButton);
+  if (backButton.evaluate().isNotEmpty) {
+    await $(backButton).tap();
   } else {
-    await $(find.byType(BackButton)).tap();
+    await $(find.byTooltip('Back')).tap();
   }
+  await $.pumpAndSettle();
+}
+
+/// Dismisses any open soft keyboard / text field focus so sheet/footer buttons
+/// remain hit-testable.
+Future<void> dismissKeyboard(PatrolIntegrationTester $) async {
+  FocusManager.instance.primaryFocus?.unfocus();
   await $.pumpAndSettle();
 }
 

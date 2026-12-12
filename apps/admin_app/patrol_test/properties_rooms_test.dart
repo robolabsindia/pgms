@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:patrol/patrol.dart';
 
 import 'patrol_support.dart';
@@ -39,11 +40,20 @@ void main() {
       expect($('$roomNum-A'), findsOneWidget);
       expect($('$roomNum-B'), findsOneWidget);
 
-      // 3. Add a third bed using the + Bed action.
-      await $('Bed').last.tap();
+      // 3. Add a third bed using the + Bed action inside the created room's card.
+      final roomCard = find.ancestor(
+        of: find.text('Room $roomNum'),
+        matching: find.byType(Card),
+      );
+      final addBedBtn = find.descendant(
+        of: roomCard,
+        matching: find.text('Bed'),
+      );
+      await $.scrollUntilVisible(finder: addBedBtn);
+      await $(addBedBtn).tap();
       await $.pumpAndSettle();
       await $('Add').tap();
-      await $.pumpAndSettle();
+      await $('$roomNum-C').waitUntilVisible();
       expect($('$roomNum-C'), findsOneWidget);
 
       // 4. Properties & Buildings screens under More.
@@ -51,7 +61,17 @@ void main() {
       expect($('Properties'), findsOneWidget);
       expect($('Sunrise Residency'), findsWidgets);
 
-      await $(find.byTooltip('Actions')).first.tap();
+      final sunriseCard = find.ancestor(
+        of: find.text('Sunrise Residency'),
+        matching: find.byType(Card),
+      );
+      await $.scrollUntilVisible(finder: sunriseCard);
+      await $(
+        find.descendant(
+          of: sunriseCard,
+          matching: find.byTooltip('Actions'),
+        ),
+      ).tap();
       await $.pumpAndSettle();
       await $('Manage buildings').tap();
       await $.pumpAndSettle();

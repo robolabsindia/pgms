@@ -269,10 +269,15 @@ class _TransferSheetState extends State<_TransferSheet> {
   bool _loading = true;
   String? _error;
 
+  bool _loaded = false;
+
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loaded) {
+      _loaded = true;
+      _load();
+    }
   }
 
   @override
@@ -473,10 +478,15 @@ class _AdmissionSheetState extends State<_AdmissionSheet> {
   bool _loading = true;
   String? _error;
 
+  bool _loaded = false;
+
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loaded) {
+      _loaded = true;
+      _load();
+    }
   }
 
   @override

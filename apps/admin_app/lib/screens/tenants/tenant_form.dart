@@ -44,15 +44,19 @@ class _TenantOnboardingScreenState extends State<_TenantOnboardingScreen> {
 
   int _step = 0;
   bool _busy = false;
+  bool _roomsLoaded = false;
   Tenant? _created;
   List<Room> _rooms = const [];
   String? _bedId;
   DateTime _startDate = DateTime.now();
 
   @override
-  void initState() {
-    super.initState();
-    _loadRooms();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_roomsLoaded) {
+      _roomsLoaded = true;
+      _loadRooms();
+    }
   }
 
   @override
