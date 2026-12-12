@@ -4,7 +4,8 @@ import 'package:pgms_core/pgms_core.dart';
 
 import '../services.dart';
 
-/// Everything the resident app needs for its home screen, loaded in one pass.
+/// Everything the resident app needs for its home, payments, requests, notices,
+/// and meals screens, loaded in one pass.
 class ResidentSnapshot {
   const ResidentSnapshot({
     this.tenancy,
@@ -63,6 +64,33 @@ class ResidentRefreshRequested extends ResidentEvent {
   const ResidentRefreshRequested();
 }
 
+class ResidentReset extends ResidentEvent {
+  const ResidentReset();
+}
+
+class ResidentMealRsvpSubmitted extends ResidentEvent {
+  const ResidentMealRsvpSubmitted({required this.mealId, required this.status});
+
+  final String mealId;
+  final String status;
+
+  @override
+  List<Object?> get props => [mealId, status];
+}
+
+class ResidentMealRsvpCleared extends ResidentEvent {
+  const ResidentMealRsvpCleared(this.mealId);
+
+  final String mealId;
+
+  @override
+  List<Object?> get props => [mealId];
+}
+
+class ResidentActionFeedbackCleared extends ResidentEvent {
+  const ResidentActionFeedbackCleared();
+}
+
 enum ResidentStatus { initial, loading, ready, error }
 
 class ResidentState extends Equatable {
@@ -70,50 +98,143 @@ class ResidentState extends Equatable {
     this.status = ResidentStatus.initial,
     this.snapshot,
     this.error,
+    this.busyMealId,
+    this.feedback,
+    this.feedbackIsError = false,
   });
 
   final ResidentStatus status;
   final ResidentSnapshot? snapshot;
   final String? error;
+  final String? busyMealId;
+  final String? feedback;
+  final bool feedbackIsError;
 
   bool get isLoading => status == ResidentStatus.loading;
 
   @override
-  List<Object?> get props => [status, snapshot, error];
+  List<Object?> get props => [
+        status,
+        snapshot,
+        error,
+        busyMealId,
+        feedback,
+        feedbackIsError,
+      ];
 }
 
 class ResidentBloc extends Bloc<ResidentEvent, ResidentState> {
   ResidentBloc(this._services) : super(const ResidentState()) {
     on<ResidentLoadRequested>(_onLoad);
     on<ResidentRefreshRequested>(_onLoad);
+    on<ResidentReset>(_onReset);
+    on<ResidentMealRsvpSubmitted>(_onMealRsvpSubmitted);
+    on<ResidentMealRsvpCleared>(_onMealRsvpCleared);
+    on<ResidentActionFeedbackCleared>(_onFeedbackCleared);
   }
 
   final AppServices _services;
 
   Future<void> _onLoad(ResidentEvent event, Emitter<ResidentState> emit) async {
-    emit(ResidentState(status: ResidentStatus.loading, snapshot: state.snapshot));
+    emit(ResidentState(
+      status: ResidentStatus.loading,
+      snapshot: state.snapshot,
+    ));
     try {
-      final results = await Future.wait([
-        _services.tenants.myTenancy(),
-        _services.billing.myInvoices(),
-        _services.operations.myTickets(),
-        _services.operations.notices(),
-        _services.billing.myPayments(),
-        _services.meals.meals(),
-      ]);
-      emit(ResidentState(
-        status: ResidentStatus.ready,
-        snapshot: ResidentSnapshot(
-          tenancy: results[0] as Tenancy?,
-          invoices: results[1] as List<Invoice>,
-          tickets: results[2] as List<Ticket>,
-          notices: results[3] as List<Notice>,
-          payments: results[4] as List<Payment>,
-          meals: results[5] as List<MealPlan>,
-        ),
-      ));
+      final snapshot = await _fetchSnapshot();
+      emit(ResidentState(status: ResidentStatus.ready, snapshot: snapshot));
     } on ApiException catch (error) {
       emit(ResidentState(status: ResidentStatus.error, error: error.message));
     }
+  }
+
+  Future<void> _onReset(ResidentReset event, Emitter<ResidentState> emit) async {
+    emit(const ResidentState());
+  }
+
+  Future<void> _onMealRsvpSubmitted(
+    ResidentMealRsvpSubmitted event,
+    Emitter<ResidentState> emit,
+  ) async {
+    emit(ResidentState(
+      status: state.status,
+      snapshot: state.snapshot,
+      busyMealId: event.mealId,
+    ));
+    try {
+      await _services.meals.rsvp(event.mealId, status: event.status);
+      final snapshot = await _fetchSnapshot();
+      emit(ResidentState(
+        status: ResidentStatus.ready,
+        snapshot: snapshot,
+        feedback: event.status == 'joining'
+            ? 'See you at the table!'
+            : 'Skipped this meal',
+      ));
+    } on ApiException catch (error) {
+      emit(ResidentState(
+        status: state.status,
+        snapshot: state.snapshot,
+        feedback: error.message,
+        feedbackIsError: true,
+      ));
+    }
+  }
+
+  Future<void> _onMealRsvpCleared(
+    ResidentMealRsvpCleared event,
+    Emitter<ResidentState> emit,
+  ) async {
+    emit(ResidentState(
+      status: state.status,
+      snapshot: state.snapshot,
+      busyMealId: event.mealId,
+    ));
+    try {
+      await _services.meals.clearRsvp(event.mealId);
+      final snapshot = await _fetchSnapshot();
+      emit(ResidentState(
+        status: ResidentStatus.ready,
+        snapshot: snapshot,
+      ));
+    } on ApiException catch (error) {
+      emit(ResidentState(
+        status: state.status,
+        snapshot: state.snapshot,
+        feedback: error.message,
+        feedbackIsError: true,
+      ));
+    }
+  }
+
+  Future<void> _onFeedbackCleared(
+    ResidentActionFeedbackCleared event,
+    Emitter<ResidentState> emit,
+  ) async {
+    emit(ResidentState(
+      status: state.status,
+      snapshot: state.snapshot,
+      error: state.error,
+      busyMealId: state.busyMealId,
+    ));
+  }
+
+  Future<ResidentSnapshot> _fetchSnapshot() async {
+    final results = await Future.wait([
+      _services.tenants.myTenancy(),
+      _services.billing.myInvoices(),
+      _services.operations.myTickets(),
+      _services.operations.notices(),
+      _services.billing.myPayments(),
+      _services.meals.meals(),
+    ]);
+    return ResidentSnapshot(
+      tenancy: results[0] as Tenancy?,
+      invoices: results[1] as List<Invoice>,
+      tickets: results[2] as List<Ticket>,
+      notices: results[3] as List<Notice>,
+      payments: results[4] as List<Payment>,
+      meals: results[5] as List<MealPlan>,
+    );
   }
 }

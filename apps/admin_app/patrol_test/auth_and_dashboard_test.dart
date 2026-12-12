@@ -20,6 +20,7 @@ void main() {
       await signInAsOwner($);
 
       // Dashboard cards & trends.
+      await $.scrollUntilVisible(finder: $('Occupancy trend'));
       expect($('Occupancy trend'), findsOneWidget);
       await $.scrollUntilVisible(finder: $('Revenue trend'));
       expect($('Revenue trend'), findsOneWidget);
@@ -29,7 +30,7 @@ void main() {
       expect($('Outstanding dues'), findsOneWidget);
 
       // Scroll back to top and trigger header Refresh.
-      await scrollUpTo($, find.byTooltip('Refresh'));
+      await scrollUpTo($, find.text('Dashboard'));
       await $(find.byTooltip('Refresh')).tap();
       await $.pumpAndSettle();
       expect($.tester.takeException(), isNull);

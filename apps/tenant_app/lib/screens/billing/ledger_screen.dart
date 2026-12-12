@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pgms_core/pgms_core.dart';
 
+import '../../blocs/mutation_status.dart';
 import '../../blocs/resident_bloc.dart';
 import 'pay_rent_sheet.dart';
 
@@ -44,8 +45,12 @@ class LedgerScreen extends StatelessWidget {
 
           return RefreshIndicator(
             onRefresh: () async {
-              context.read<ResidentBloc>().add(const ResidentRefreshRequested());
-              await Future<void>.delayed(const Duration(milliseconds: 400));
+              final bloc = context.read<ResidentBloc>();
+              bloc.add(const ResidentRefreshRequested());
+              await waitForState(
+                bloc,
+                (next) => next.status != ResidentStatus.loading,
+              );
             },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

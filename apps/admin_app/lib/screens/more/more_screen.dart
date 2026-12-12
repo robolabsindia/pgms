@@ -2,9 +2,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pgms_core/pgms_core.dart';
 
+import '../../blocs/access_bloc.dart';
 import '../../blocs/auth_bloc.dart';
 import '../../blocs/workspace_bloc.dart';
-import '../../services.dart';
 import '../../widgets/admin_app_bar.dart';
 import '../finance/assets_screen.dart';
 import '../finance/expense_summary_screen.dart';
@@ -23,35 +23,17 @@ import 'reports_screen.dart';
 import 'settings_screen.dart';
 
 /// Hub for everything that does not fit the five primary tabs.
-class MoreScreen extends StatefulWidget {
+class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
-
-  @override
-  State<MoreScreen> createState() => _MoreScreenState();
-}
-
-class _MoreScreenState extends State<MoreScreen> {
-  Future<MyAccess>? _access;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _access ??= ServicesScope.of(context).access.myAccess();
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return FutureBuilder<MyAccess>(
-      future: _access,
-      builder: (context, snapshot) {
-        final me = snapshot.data;
-        // Owners implicitly hold every permission; an in-flight load allows all
-        // so the menu never flashes empty while `/permissions` is in transit.
-        bool can(String permission) =>
-            me == null || me.role == 'owner' || me.can(permission);
+    return BlocBuilder<AccessBloc, AccessState>(
+      builder: (context, accessState) {
+        bool can(String permission) => accessState.can(permission);
 
         final operations = <Widget>[
           if (can('maintenance.manage'))

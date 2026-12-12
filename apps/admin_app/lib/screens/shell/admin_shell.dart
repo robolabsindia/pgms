@@ -1,10 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pgms_core/pgms_core.dart';
 
+import '../../blocs/access_bloc.dart';
 import '../../blocs/auth_bloc.dart';
 import '../../blocs/workspace_bloc.dart';
-import '../../services.dart';
 import '../billing/invoices_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../more/more_screen.dart';
@@ -25,27 +24,14 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> {
   int _index = 0;
-  Future<MyAccess>? _access;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _access ??= ServicesScope.of(context).access.myAccess();
-  }
 
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
 
-    return FutureBuilder<MyAccess>(
-      future: _access,
-      builder: (context, snapshot) {
-        final me = snapshot.data;
-        // Owners implicitly hold every permission. A pending or failed load
-        // also allows everything so the shell never flashes a reduced menu or
-        // locks someone out over a transient `/permissions` error.
-        bool can(String permission) =>
-            me == null || me.role == 'owner' || me.can(permission);
+    return BlocBuilder<AccessBloc, AccessState>(
+      builder: (context, accessState) {
+        bool can(String permission) => accessState.can(permission);
 
         final destinations = <_Destination>[
           _Destination(

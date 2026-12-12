@@ -2,16 +2,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pgms_core/pgms_core.dart';
 
+import '../../blocs/inbox_bloc.dart';
+import '../../blocs/mutation_status.dart';
 import '../../blocs/resident_bloc.dart';
-import '../../services.dart';
-import '../../widgets/async_view.dart';
 import '../../widgets/confirm.dart';
 
-/// The resident's combined Notices + inbox tab.
-///
-/// The top half is the notice board for the property; the bottom half is the
-/// personal inbox that collects rent reminders, ticket updates and visitor
-/// alerts.
+/// The resident's combined Notices + Inbox tab driven by [ResidentBloc] and
+/// [InboxBloc].
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -22,15 +19,6 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 2, vsync: this);
-  Future<List<AppNotification>>? _inbox;
-  int _unread = 0;
-  bool _onlyUnread = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _inbox ??= _loadInbox();
-  }
 
   @override
   void dispose() {
@@ -38,108 +26,61 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     super.dispose();
   }
 
-  Future<List<AppNotification>> _loadInbox() async {
-    final repo = ServicesScope.of(context).notifications;
-    final rows = await repo.inbox(unread: _onlyUnread ? true : null);
-    final count = await repo.unreadCount();
-    if (mounted) setState(() => _unread = count);
-    return rows;
-  }
-
-  void _reloadInbox() {
-    setState(() {
-      _inbox = _loadInbox();
-    });
-  }
-
-  Future<void> _markRead(AppNotification row) async {
-    if (row.isRead) return;
-    try {
-      await ServicesScope.of(context).notifications.markRead(row.id);
-      _reloadInbox();
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      showSnack(context, error.message, error: true);
-    }
-  }
-
-  Future<void> _markAll() async {
-    try {
-      final marked = await ServicesScope.of(context).notifications.markAllRead();
-      if (!mounted) return;
-      showSnack(context, marked == 0 ? 'Nothing to clear' : 'Cleared $marked');
-      _reloadInbox();
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      showSnack(context, error.message, error: true);
-    }
-  }
-
-  Future<void> _delete(AppNotification row) async {
-    try {
-      await ServicesScope.of(context).notifications.deleteMine(row.id);
-      _reloadInbox();
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      showSnack(context, error.message, error: true);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notices'),
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: [
-            const Tab(text: 'Notice board'),
-            Tab(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Inbox'),
-                  if (_unread > 0) ...[
-                    const SizedBox(width: 6),
-                    _Badge(count: _unread),
-                  ],
-                ],
-              ),
+    return BlocConsumer<InboxBloc, InboxState>(
+      listenWhen: (previous, current) =>
+          current.feedback != null && previous.feedback != current.feedback,
+      listener: (context, state) {
+        showSnack(context, state.feedback!, error: state.feedbackIsError);
+        context.read<InboxBloc>().add(const InboxFeedbackCleared());
+      },
+      builder: (context, inboxState) {
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Notices'),
+            bottom: TabBar(
+              controller: _tabs,
+              tabs: [
+                const Tab(text: 'Notice board'),
+                Tab(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text('Inbox'),
+                      if (inboxState.unreadCount > 0) ...[
+                        const SizedBox(width: 6),
+                        _Badge(count: inboxState.unreadCount),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () {
-              context
-                  .read<ResidentBloc>()
-                  .add(const ResidentRefreshRequested());
-              _reloadInbox();
-            },
+            actions: [
+              IconButton(
+                tooltip: 'Refresh',
+                icon: const Icon(Icons.refresh_rounded),
+                onPressed: () {
+                  context
+                      .read<ResidentBloc>()
+                      .add(const ResidentRefreshRequested());
+                  context
+                      .read<InboxBloc>()
+                      .add(const InboxLoadRequested(refresh: true));
+                },
+              ),
+            ],
           ),
-        ],
-      ),
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          _NoticeBoard(onOpenInbox: () => _tabs.animateTo(1)),
-          _InboxTab(
-            future: _inbox ?? _loadInbox(),
-            unread: _unread,
-            onlyUnread: _onlyUnread,
-            onToggleUnread: (value) {
-              setState(() => _onlyUnread = value);
-              _reloadInbox();
-            },
-            onRetry: _reloadInbox,
-            onMarkRead: _markRead,
-            onMarkAll: _markAll,
-            onDelete: _delete,
+          body: TabBarView(
+            controller: _tabs,
+            children: [
+              _NoticeBoard(onOpenInbox: () => _tabs.animateTo(1)),
+              _InboxTab(state: inboxState),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -179,6 +120,7 @@ class _NoticeBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final residentBloc = context.read<ResidentBloc>();
     return BlocBuilder<ResidentBloc, ResidentState>(
       builder: (context, state) {
         if (state.status == ResidentStatus.loading && state.snapshot == null) {
@@ -187,8 +129,7 @@ class _NoticeBoard extends StatelessWidget {
         if (state.status == ResidentStatus.error) {
           return ErrorState(
             message: state.error ?? 'Could not load notices',
-            onRetry: () =>
-                context.read<ResidentBloc>().add(const ResidentLoadRequested()),
+            onRetry: () => residentBloc.add(const ResidentLoadRequested()),
           );
         }
         final all = state.snapshot?.notices ?? const <Notice>[];
@@ -210,8 +151,11 @@ class _NoticeBoard extends StatelessWidget {
 
         return RefreshIndicator(
           onRefresh: () async {
-            context.read<ResidentBloc>().add(const ResidentRefreshRequested());
-            await Future<void>.delayed(const Duration(milliseconds: 400));
+            residentBloc.add(const ResidentRefreshRequested());
+            await waitForState(
+              residentBloc,
+              (next) => next.status != ResidentStatus.loading,
+            );
           },
           child: ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -239,12 +183,17 @@ class _NoticeCard extends StatelessWidget {
         _ => Icons.campaign_rounded,
       };
 
-  static Color colorFor(String kind, ColorScheme scheme) => switch (kind) {
-        'rent' => const Color(0xFF15803D),
-        'maintenance' => const Color(0xFFB45309),
-        'rules' => const Color(0xFF6D28D9),
-        'event' => const Color(0xFF0E7490),
-        'emergency' => const Color(0xFFB91C1C),
+  static Color colorFor(
+    String kind,
+    ColorScheme scheme,
+    AppSemanticColors semantic,
+  ) =>
+      switch (kind) {
+        'rent' => semantic.success,
+        'maintenance' => semantic.warning,
+        'rules' => scheme.tertiary,
+        'event' => semantic.info,
+        'emergency' => scheme.error,
         _ => scheme.primary,
       };
 
@@ -252,7 +201,8 @@ class _NoticeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final tint = colorFor(notice.kind, scheme);
+    final semantic = AppSemanticColors.of(context);
+    final tint = colorFor(notice.kind, scheme, semantic);
 
     return Card(
       child: Padding(
@@ -323,25 +273,9 @@ class _NoticeCard extends StatelessWidget {
 }
 
 class _InboxTab extends StatelessWidget {
-  const _InboxTab({
-    required this.future,
-    required this.unread,
-    required this.onlyUnread,
-    required this.onToggleUnread,
-    required this.onRetry,
-    required this.onMarkRead,
-    required this.onMarkAll,
-    required this.onDelete,
-  });
+  const _InboxTab({required this.state});
 
-  final Future<List<AppNotification>> future;
-  final int unread;
-  final bool onlyUnread;
-  final ValueChanged<bool> onToggleUnread;
-  final VoidCallback onRetry;
-  final ValueChanged<AppNotification> onMarkRead;
-  final VoidCallback onMarkAll;
-  final ValueChanged<AppNotification> onDelete;
+  final InboxState state;
 
   static IconData iconFor(String kind) => switch (kind) {
         'rent_due' => Icons.event_available_rounded,
@@ -356,19 +290,27 @@ class _InboxTab extends StatelessWidget {
         _ => Icons.notifications_none_rounded,
       };
 
-  static Color colorFor(String kind, ColorScheme scheme) => switch (kind) {
-        'rent_overdue' => const Color(0xFFB91C1C),
-        'rent_due' => const Color(0xFFB45309),
-        'payment_received' => const Color(0xFF15803D),
-        'maintenance' => const Color(0xFFB45309),
-        'visitor' => const Color(0xFF0E7490),
-        'emergency' => const Color(0xFFB91C1C),
+  static Color colorFor(
+    String kind,
+    ColorScheme scheme,
+    AppSemanticColors semantic,
+  ) =>
+      switch (kind) {
+        'rent_overdue' => scheme.error,
+        'rent_due' => semantic.warning,
+        'payment_received' => semantic.success,
+        'maintenance' => semantic.warning,
+        'visitor' => semantic.info,
+        'emergency' => scheme.error,
         _ => scheme.primary,
       };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final semantic = AppSemanticColors.of(context);
+    final bloc = context.read<InboxBloc>();
+
     return Column(
       children: [
         Padding(
@@ -376,112 +318,124 @@ class _InboxTab extends StatelessWidget {
           child: Row(
             children: [
               FilterChip(
-                label: Text(onlyUnread ? 'Unread only' : 'All messages'),
-                selected: onlyUnread,
-                onSelected: onToggleUnread,
+                label: Text(state.onlyUnread ? 'Unread only' : 'All messages'),
+                selected: state.onlyUnread,
+                onSelected: (value) =>
+                    bloc.add(InboxLoadRequested(onlyUnread: value)),
               ),
               const Spacer(),
-              if (unread > 0)
+              if (state.unreadCount > 0)
                 TextButton.icon(
-                  onPressed: onMarkAll,
+                  onPressed: () => bloc.add(const InboxAllReadRequested()),
                   icon: const Icon(Icons.done_all_rounded, size: 16),
-                  label: Text('Mark all read'),
+                  label: const Text('Mark all read'),
                 ),
             ],
           ),
         ),
         Expanded(
-          child: AsyncView<List<AppNotification>>(
-            future: future,
-            onRetry: onRetry,
-            isEmpty: (rows) => rows.isEmpty,
-            emptyTitle: onlyUnread ? 'Inbox zero' : 'Nothing here yet',
-            emptyMessage: onlyUnread
-                ? 'You have read everything sent to you.'
-                : 'Rent reminders, ticket updates and visitor alerts land here.',
-            emptyIcon: Icons.mark_email_read_outlined,
-            builder: (context, rows) => RefreshIndicator(
-              onRefresh: () async => onRetry(),
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                itemCount: rows.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final row = rows[index];
-                  final tint = colorFor(row.kind, theme.colorScheme);
-                  return Dismissible(
-                    key: ValueKey(row.id),
-                    direction: DismissDirection.endToStart,
-                    background: Container(
-                      alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.only(right: 20),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.delete_outline,
-                        color: theme.colorScheme.onErrorContainer,
-                      ),
-                    ),
-                    onDismissed: (_) => onDelete(row),
-                    child: Card(
-                      margin: EdgeInsets.zero,
-                      color: row.isRead
-                          ? null
-                          : tint.withValues(alpha: 0.05),
-                      child: ListTile(
-                        onTap: () => onMarkRead(row),
-                        leading: CircleAvatar(
-                          radius: 18,
-                          backgroundColor: tint.withValues(alpha: 0.14),
-                          child: Icon(iconFor(row.kind), size: 18, color: tint),
-                        ),
-                        title: Text(
-                          row.title,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight:
-                                row.isRead ? FontWeight.w500 : FontWeight.w700,
-                          ),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (row.body.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text(
-                                  row.body,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            const SizedBox(height: 2),
-                            Text(
-                              relativeTime(row.sentAt),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                        trailing: row.isRead
-                            ? null
-                            : Container(
-                                height: 8,
-                                width: 8,
-                                decoration: BoxDecoration(
-                                  color: tint,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                      ),
-                    ),
+          child: switch (state.status) {
+            InboxStatus.initial || InboxStatus.loading when state.items.isEmpty =>
+              const LoadingState(),
+            InboxStatus.failure when state.items.isEmpty => ErrorState(
+                message: state.error ?? 'Could not load inbox',
+                onRetry: () => bloc.add(const InboxLoadRequested()),
+              ),
+            _ when state.items.isEmpty => EmptyState(
+                title: state.onlyUnread ? 'Inbox zero' : 'Nothing here yet',
+                message: state.onlyUnread
+                    ? 'You have read everything sent to you.'
+                    : 'Rent reminders, ticket updates and visitor alerts land here.',
+                icon: Icons.mark_email_read_outlined,
+              ),
+            _ => RefreshIndicator(
+                onRefresh: () async {
+                  bloc.add(const InboxLoadRequested(refresh: true));
+                  await waitForState(
+                    bloc,
+                    (next) =>
+                        !next.refreshing && next.status != InboxStatus.loading,
                   );
                 },
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  itemCount: state.items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final row = state.items[index];
+                    final tint = colorFor(row.kind, theme.colorScheme, semantic);
+                    return Dismissible(
+                      key: ValueKey(row.id),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 20),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.delete_outline,
+                          color: theme.colorScheme.onErrorContainer,
+                        ),
+                      ),
+                      onDismissed: (_) =>
+                          bloc.add(InboxNotificationDeleted(row.id)),
+                      child: Card(
+                        margin: EdgeInsets.zero,
+                        color: row.isRead ? null : tint.withValues(alpha: 0.05),
+                        child: ListTile(
+                          onTap: () => bloc.add(InboxNotificationRead(row)),
+                          leading: CircleAvatar(
+                            radius: 18,
+                            backgroundColor: tint.withValues(alpha: 0.14),
+                            child: Icon(iconFor(row.kind), size: 18, color: tint),
+                          ),
+                          title: Text(
+                            row.title,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight:
+                                  row.isRead ? FontWeight.w500 : FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (row.body.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    row.body,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              const SizedBox(height: 2),
+                              Text(
+                                relativeTime(row.sentAt),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                          trailing: row.isRead
+                              ? null
+                              : Container(
+                                  height: 8,
+                                  width: 8,
+                                  decoration: BoxDecoration(
+                                    color: tint,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-          ),
+          },
         ),
       ],
     );

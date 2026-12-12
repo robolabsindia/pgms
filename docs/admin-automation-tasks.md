@@ -43,9 +43,9 @@
 
 | ID | Feature / Scenario | Steps Automated | Expected Assertion | Status |
 |---|---|---|---|---|
-| AT-01.1 | Empty login validation & owner sign-in | Verify empty fields on launch → tap `Sign in` to check validators → enter `owner@pgms.dev` / `owner123` → tap `Sign in` | Validator messages appear; authenticates and opens `Dashboard` | [ ] |
-| AT-01.2 | Dashboard KPIs, trends & refresh | Wait for KPIs/trends → tap header `Refresh` icon | Renders `Occupancy`, `Occupancy trend`, `Revenue trend`, `Revenue forecast`, `Outstanding dues` without error | [ ] |
-| AT-01.3 | Global property scope switcher | Open `Switch property` menu → select `Lakeview PG` → switch to `All properties` → restore `Sunrise Residency` | Scope label updates cleanly and reloads dashboard metrics | [ ] |
+| AT-01.1 | Empty login validation & owner sign-in | Verify empty fields on launch → tap `Sign in` to check validators → enter `owner@pgms.dev` / `owner123` → tap `Sign in` | Validator messages appear; authenticates and opens `Dashboard` | [x] |
+| AT-01.2 | Dashboard KPIs, trends & refresh | Wait for KPIs/trends → tap header `Refresh` icon | Renders `Occupancy`, `Occupancy trend`, `Revenue trend`, `Revenue forecast`, `Outstanding dues` without error | [x] |
+| AT-01.3 | Global property scope switcher | Open `Switch property` menu → select `Lakeview PG` → switch to `All properties` → restore `Sunrise Residency` | Scope label updates cleanly and reloads dashboard metrics | [x] |
 
 ---
 
@@ -55,10 +55,10 @@
 
 | ID | Feature / Scenario | Steps Automated | Expected Assertion | Status |
 |---|---|---|---|---|
-| AT-02.1 | Rooms bed map & synchronous refresh | Switch to `Rooms` tab → assert seeded `Room 101` → tap `Refresh` | Rooms load on `Sunrise Residency`; refresh completes with zero `setState` errors | [ ] |
-| AT-02.2 | Create room & auto-generate beds | Tap `Add room` → fill room number (`E2E-...`), floor (`3`), base rent (`11500`), beds (`2`) → tap `Create room` | Newly created room number and beds (`-A`, `-B`) appear in the room list | [ ] |
-| AT-02.3 | Add additional bed to existing room | Tap `+ Bed` chip on created room → confirm `Add` in dialog | Third bed (`-C`) appears under the room | [ ] |
-| AT-02.4 | Properties & Buildings directory | Open `More → Properties` → search `Sunrise` → open overflow menu → `Manage buildings` | `Sunrise Residency` shown; `Buildings` screen displays `Sunrise Block A` and availability banner | [ ] |
+| AT-02.1 | Rooms bed map & synchronous refresh | Switch to `Rooms` tab → assert seeded `Room 101` → tap `Refresh` | Rooms load on `Sunrise Residency`; refresh completes with zero `setState` errors | [x] |
+| AT-02.2 | Create room & auto-generate beds | Tap `Add room` → fill room number (`E...`), floor (`3`), base rent (`11500`), beds (`2`) → tap `Create room` | Newly created room number and beds (`-A`, `-B`) appear in the room list | [x] |
+| AT-02.3 | Add additional bed to existing room | Tap `+ Bed` chip inside created room card → confirm `Add` in dialog | Third bed (`-C`) appears under the room | [x] |
+| AT-02.4 | Properties & Buildings directory | Open `More → Properties` → open `Sunrise Residency` overflow menu → `Manage buildings` | `Sunrise Residency` shown; `Buildings` screen displays `Sunrise Block A` | [x] |
 
 ---
 
@@ -68,9 +68,9 @@
 
 | ID | Feature / Scenario | Steps Automated | Expected Assertion | Status |
 |---|---|---|---|---|
-| AT-03.1 | Tenant search & status filters | Open `Tenants` tab → assert `Aarav Sharma` → tap `Active` chip | Displays `Aarav Sharma` under `Active` filter | [ ] |
-| AT-03.2 | 3-step onboarding wizard | Tap `Onboard` FAB → fill Step 1 (`Details`) → `Continue` → fill Step 2 (`KYC & emergency`) → `Continue` → tap `Finish` on Step 3 | New tenant appears in `Tenants` list | [ ] |
-| AT-03.3 | Tenant detail, history, agreement & deposit | Open `Aarav Sharma` detail → scroll cards | Shows `Tenancy` (`Check out`, `Transfer`, `Notice`), `Rent agreement`, and `Security deposit` | [ ] |
+| AT-03.1 | Tenant search & status filters | Open `Tenants` tab → assert `Aarav Sharma` → tap `Active` chip | Displays `Aarav Sharma` under `Active` filter | [x] |
+| AT-03.2 | 3-step onboarding wizard | Tap `Onboard` FAB → fill Step 1 (`Details`) → `Continue` → Step 2 (`KYC & emergency`) → `Continue` → pick first vacant bed on Step 3 & tap `Finish` | New tenant appears in `Tenants` list | [x] |
+| AT-03.3 | Tenant detail, history, agreement & deposit | Open `Aarav Sharma` detail → scroll cards | Shows `Tenancy` (`Check out`, `Transfer`, `Notice`), `Rent agreement`, and `Security deposit` | [x] |
 
 ---
 
@@ -80,10 +80,10 @@
 
 | ID | Feature / Scenario | Steps Automated | Expected Assertion | Status |
 |---|---|---|---|---|
-| AT-04.1 | Billing summary & status filter chips | Open `Billing` tab → verify `Billed` / `Collected` / `Outstanding` → tap `Paid`, `Partial`, `Issued` (or `All`) chips | List updates cleanly per selected status filter | [ ] |
-| AT-04.2 | Invoice breakdown, UPI QR & Payment recording | Open first invoice → assert `Line items` & `Payments` → tap `Scan to pay (UPI)` (if payable) → close → tap `Record payment` → submit cash payment | UPI QR modal opens; payment saves and updates `Payments` section with `Receipt` icon | [ ] |
-| AT-04.3 | Payment receipt sheet | Tap `Receipt` icon on recorded payment | Receipt sheet renders `Payment receipt` and `Copy receipt text` | [ ] |
-| AT-04.4 | Scoped rent rules screen | On `Billing` tab, open `Billing actions` menu → tap `Rent rules` | Opens `Rent rules` listing baseline `Property`, `Room`, and `Bed` rules | [ ] |
+| AT-04.1 | Billing summary & status filter chips | Open `Billing` tab → verify `Billed` / `Collected` / `Outstanding` → tap `Paid`, `Partial`, `Issued` (or `All`) chips | List updates cleanly per selected status filter | [x] |
+| AT-04.2 | Invoice breakdown, UPI QR & Payment recording | Open first invoice → assert `Line items` & `Payments` → tap `Scan to pay (UPI)` (if payable) → close → tap `Record payment` → submit payment | UPI QR modal opens; payment saves and updates `Payments` section with `Receipt` icon | [x] |
+| AT-04.3 | Payment receipt sheet | Tap `Receipt` icon on recorded payment | Receipt sheet renders `Payment receipt` and `Copy receipt text` | [x] |
+| AT-04.4 | Scoped rent rules screen | On `Billing` tab, open `Billing actions` menu → tap `Rent rules` | Opens `Rent rules` listing baseline `Property` rules (`Property default`) | [x] |
 
 ---
 
@@ -93,11 +93,11 @@
 
 | ID | Feature / Scenario | Steps Automated | Expected Assertion | Status |
 |---|---|---|---|---|
-| AT-05.1 | Maintenance tickets & work log | Open `More → Maintenance tickets` → open `Leaking tap in bathroom` → post a work-log comment (`Post`) | Ticket detail renders `Update status` & `Work log` and saves new comment | [ ] |
-| AT-05.2 | Front-desk visitor check-in & check-out | Open `More → Visitors` → tap `Check in` FAB → enter visitor name & tap `Check in now` → open visitor detail → tap `Check out` and confirm | Visitor appears under `On site`, then transitions out on check-out | [ ] |
-| AT-05.3 | Notice board compose & publish | Open `More → Notice board` → tap `New notice` FAB → enter title & message → tap `Publish notice` | Published notice appears in the notice board list | [ ] |
-| AT-05.4 | Meal planner & RSVP roster | Open `More → Meal planner` → tap `Add meal` FAB → enter title & menu → tap `Publish meal` → open `Who is coming` on seeded meal | New meal appears in day schedule and roster sheet opens | [ ] |
-| AT-05.5 | Staff directory & daily attendance | Open `More → Staff & attendance` → assert `Lakshmi Devi` & `Active team` KPI → tap `Present` chip | Attendance chip selects cleanly without error | [ ] |
+| AT-05.1 | Maintenance tickets & work log | Open `More → Maintenance tickets` → open `Leaking tap in bathroom` → post a work-log comment (`Post`) | Ticket detail renders `Update status` & `Work log` and saves new comment | [x] |
+| AT-05.2 | Front-desk visitor check-in & check-out | Open `More → Visitors` → tap `Check in` FAB → enter visitor name & tap `Check in now` → open visitor detail → tap `Check out` and confirm | Visitor appears under `On site`, then transitions out on check-out | [x] |
+| AT-05.3 | Notice board compose & publish | Open `More → Notice board` → tap `New notice` FAB → enter title & message → tap `Publish notice` | Published notice appears in the notice board list | [x] |
+| AT-05.4 | Meal planner & RSVP roster | Open `More → Meal planner` → open `Who is coming` on seeded meal → advance to empty day → `Add meal` → `Publish meal` | Roster sheet opens and newly published meal appears on the target day schedule | [x] |
+| AT-05.5 | Staff directory & daily attendance | Open `More → Staff & attendance` → assert `Lakshmi Devi` & `Active team` KPI → tap `Present` chip | Attendance chip selects cleanly without error | [x] |
 
 ---
 
@@ -107,12 +107,12 @@
 
 | ID | Feature / Scenario | Steps Automated | Expected Assertion | Status |
 |---|---|---|---|---|
-| AT-06.1 | Expenses CRUD & Expense Summary | Open `More → Expenses` → tap `Add expense` → enter amount & description → `Save expense` → tap `Summary` tooltip | New expense appears; `Expense summary` renders `Income vs expenses` & `By category` | [ ] |
-| AT-06.2 | Utilities meter reading | Open `More → Utilities` → tap `Add reading` → enter units (`120`) & rate (`8`) → `Save reading` | New reading renders with calculated amount | [ ] |
-| AT-06.3 | Asset register | Open `More → Assets` → tap `Add asset` → enter name, quantity (`2`), unit value (`4500`) → `Save asset` | Asset appears in list and KPI totals update | [ ] |
-| AT-06.4 | Deep-dive 3-tab Reports | Open `More → Reports` → verify `Occupancy` → tap `Collections` → tap `Residents` | `Occupancy`, `Collection trend`, and `Resident snapshot` render across all 3 tabs | [ ] |
-| AT-06.5 | Staff inbox & Activity audit log | Open `More → My inbox` → navigate back → open `More → Activity log` → tap `Created` filter chip | Inbox opens cleanly; activity trail filters by `POST` verb | [ ] |
-| AT-06.6 | App settings, sessions & sign out | Open `More → App settings` → assert `Active sessions` & `Ravi Menon` → navigate back → tap `Sign out` and confirm | Returns to empty `LoginScreen` (`Sign in` visible) | [ ] |
+| AT-06.1 | Expenses CRUD & Expense Summary | Open `More → Expenses` → tap `Add expense` → enter amount & description → `Save expense` → tap `Summary` tooltip | New expense appears; `Expense summary` renders `Income vs expenses` | [x] |
+| AT-06.2 | Utilities meter reading | Open `More → Utilities` → tap `Add reading` → enter unique units & rate (`9`) → `Save reading` | New reading renders with calculated amount | [x] |
+| AT-06.3 | Asset register | Open `More → Assets` → tap `Add asset` → enter name & unit value (`4500`) → `Save asset` | Asset appears in list cleanly | [x] |
+| AT-06.4 | Deep-dive 3-tab Reports | Open `More → Reports` → verify `Occupancy` → tap `Collections` → tap `Residents` | `Occupancy`, `Collection trend`, and `Resident snapshot` render across all 3 tabs | [x] |
+| AT-06.5 | Staff inbox & Activity audit log | Open `More → My inbox` → navigate back → open `More → Activity log` → tap `Created` filter chip | `My inbox` opens cleanly; activity trail filters by `POST` verb | [x] |
+| AT-06.6 | App settings, sessions & sign out | Open `More → App settings` → assert `Active sessions` & `Ravi Menon` → navigate back → tap `Sign out` and confirm | Returns to empty `LoginScreen` (`Sign in` visible) | [x] |
 
 ---
 

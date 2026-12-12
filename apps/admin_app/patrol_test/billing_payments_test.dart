@@ -1,3 +1,4 @@
+import 'package:admin_app/widgets/admin_app_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:patrol/patrol.dart';
@@ -20,21 +21,39 @@ void main() {
       expect($('Collected'), findsOneWidget);
       expect($('Outstanding'), findsOneWidget);
 
-      await $('Paid').tap();
-      await $.pumpAndSettle();
-      await $('Partial').tap();
-      await $.pumpAndSettle();
-
-      // Switch to Issued / Overdue or All to locate a payable invoice.
-      await $('Issued').tap();
-      await $.pumpAndSettle();
-      if ($('No invoices').exists) {
-        await $('All').tap();
+      Future<void> tapBillingChip(String label, {bool dragLeftFirst = false}) async {
+        final chip = find.ancestor(
+          of: find.text(label),
+          matching: find.byType(FilterChip),
+        );
+        final strip = find.descendant(
+          of: find.byType(AdminAppBar),
+          matching: find.byType(Scrollable),
+        );
+        if (chip.evaluate().isEmpty) {
+          await $.tester.drag(
+            strip,
+            Offset(dragLeftFirst ? -300 : 400, 0),
+          );
+          await $.pumpAndSettle();
+        }
+        await $.tester.ensureVisible(chip);
+        await $.pumpAndSettle();
+        await $(chip).tap();
         await $.pumpAndSettle();
       }
 
-      // 2. Open the first visible invoice tile (under _SummaryBar).
-      await $(InkWell).at(1).tap();
+      await tapBillingChip('Paid', dragLeftFirst: true);
+      await tapBillingChip('Partial');
+
+      // Switch to Issued or All to locate a payable invoice.
+      await tapBillingChip('Issued');
+      if (!$(RefreshIndicator).$(InkWell).exists) {
+        await tapBillingChip('All');
+      }
+
+      // 2. Open the first visible invoice tile inside the invoice list.
+      await $(RefreshIndicator).$(InkWell).first.tap();
       await $.pumpAndSettle();
       expect($('Line items'), findsOneWidget);
       expect($('Payments'), findsOneWidget);
@@ -59,6 +78,7 @@ void main() {
 
         await enterLabeledField($, 'Amount', '500');
         await enterLabeledField($, 'Reference (optional)', 'PATROL-${uniqueTag()}');
+        await dismissKeyboard($);
         await $('Save payment').tap();
         await $.pumpAndSettle();
       }

@@ -206,11 +206,15 @@ def test_payments_report_splits_invoiced_collected_outstanding(
 ):
     beds = _beds(client, auth, property_id, room["id"])
     _admit(client, auth, tenant, beds[0]["bed_id"])
-    invoice = _invoice(client, auth, property_id)
+    # Generate for next month so due_date (day 5) is always in the future
+    # regardless of today's day-of-month.
+    future = date.today().replace(day=1) + timedelta(days=32)
+    future_period = _period(future)
+    invoice = _invoice(client, auth, property_id, period=future_period)
     _pay(client, auth, invoice["id"], 4000, method="cash")
 
-    report = _reports(client, auth, "payments")
-    assert report["period"] == _period()
+    report = _reports(client, auth, "payments", period=future_period)
+    assert report["period"] == future_period
     assert report["invoice_count"] == 1
     assert report["payment_count"] == 1
     assert report["invoiced"] == invoice["total"]

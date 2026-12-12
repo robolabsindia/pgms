@@ -24,6 +24,10 @@ class WorkspaceSelected extends WorkspaceEvent {
   List<Object?> get props => [propertyId];
 }
 
+class WorkspaceReset extends WorkspaceEvent {
+  const WorkspaceReset();
+}
+
 class WorkspaceState extends Equatable {
   const WorkspaceState({
     this.loading = true,
@@ -58,6 +62,7 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
   WorkspaceBloc(this._services) : super(const WorkspaceState()) {
     on<WorkspaceLoadRequested>(_onLoad);
     on<WorkspaceSelected>(_onSelect);
+    on<WorkspaceReset>(_onReset);
   }
 
   final AppServices _services;
@@ -88,6 +93,11 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
       loading: false,
       properties: state.properties,
       selectedId: event.propertyId,
+      error: null,
     ));
+  }
+
+  Future<void> _onReset(WorkspaceReset event, Emitter<WorkspaceState> emit) async {
+    emit(const WorkspaceState(loading: false));
   }
 }

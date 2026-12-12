@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pgms_core/pgms_core.dart';
 
 import 'blocs/auth_bloc.dart';
+import 'blocs/inbox_bloc.dart';
+import 'blocs/my_visitors_bloc.dart';
 import 'blocs/resident_bloc.dart';
 import 'screens/login_screen.dart';
 import 'screens/shell/tenant_shell.dart';
@@ -25,17 +27,32 @@ class _PgmsTenantAppState extends State<PgmsTenantApp> {
   Widget build(BuildContext context) {
     return ServicesScope(
       services: _services,
-      child: MultiBlocProvider(
+      child: MultiRepositoryProvider(
         providers: [
-          BlocProvider(create: (_) => AuthBloc(_services)..add(const AuthStarted())),
-          BlocProvider(create: (_) => ResidentBloc(_services)),
+          RepositoryProvider<AppServices>.value(value: _services),
+          RepositoryProvider<AuthRepository>.value(value: _services.auth),
+          RepositoryProvider<PropertyRepository>.value(value: _services.properties),
+          RepositoryProvider<TenantRepository>.value(value: _services.tenants),
+          RepositoryProvider<BillingRepository>.value(value: _services.billing),
+          RepositoryProvider<OperationsRepository>.value(value: _services.operations),
+          RepositoryProvider<MealsRepository>.value(value: _services.meals),
+          RepositoryProvider<VisitorRepository>.value(value: _services.visitors),
+          RepositoryProvider<NotificationRepository>.value(value: _services.notifications),
         ],
-        child: MaterialApp(
-          title: 'PGMS Resident',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          home: const _AuthGate(),
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider(create: (_) => AuthBloc(_services)..add(const AuthStarted())),
+            BlocProvider(create: (_) => ResidentBloc(_services)),
+            BlocProvider(create: (_) => InboxBloc(_services.notifications)),
+            BlocProvider(create: (_) => MyVisitorsBloc(_services.visitors)),
+          ],
+          child: MaterialApp(
+            title: 'PGMS Resident',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            home: const _AuthGate(),
+          ),
         ),
       ),
     );
@@ -53,6 +70,12 @@ class _AuthGate extends StatelessWidget {
       listener: (context, state) {
         if (state.isAuthenticated) {
           context.read<ResidentBloc>().add(const ResidentLoadRequested());
+          context.read<InboxBloc>().add(const InboxLoadRequested());
+          context.read<MyVisitorsBloc>().add(const MyVisitorsLoadRequested());
+        } else if (state.status == AuthStatus.unauthenticated) {
+          context.read<ResidentBloc>().add(const ResidentReset());
+          context.read<InboxBloc>().add(const InboxReset());
+          context.read<MyVisitorsBloc>().add(const MyVisitorsReset());
         }
       },
       builder: (context, state) {

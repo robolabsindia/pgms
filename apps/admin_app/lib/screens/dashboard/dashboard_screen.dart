@@ -2,124 +2,169 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pgms_core/pgms_core.dart';
 
+import '../../blocs/dashboard_bloc.dart';
+import '../../blocs/mutation_status.dart';
 import '../../blocs/workspace_bloc.dart';
-import '../../services.dart';
 import '../../widgets/admin_app_bar.dart';
-import '../../widgets/async_view.dart';
 import '../../widgets/charts.dart';
+import '../../widgets/confirm.dart';
 
-class DashboardScreen extends StatefulWidget {
+/// Analytics home screen powered by [DashboardBloc] and scoped by [WorkspaceBloc].
+class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
+  Widget build(BuildContext context) {
+    final initialScope = context.read<WorkspaceBloc>().state.scopeId;
+    return BlocProvider<DashboardBloc>(
+      create: (context) => DashboardBloc(context.read<DashboardRepository>())
+        ..add(DashboardLoadRequested(propertyId: initialScope)),
+      child: const _DashboardView(),
+    );
+  }
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
-  Future<Dashboard>? _future;
-  String? _scopeId;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final scopeId = context.watch<WorkspaceBloc>().state.scopeId;
-    if (_future == null || scopeId != _scopeId) {
-      _scopeId = scopeId;
-      _future = _load();
-    }
-  }
-
-  Future<Dashboard> _load() =>
-      ServicesScope.of(context).dashboard.load(propertyId: _scopeId);
-
-  void _reload() {
-    setState(() {
-      _future = _load();
-    });
-  }
+class _DashboardView extends StatelessWidget {
+  const _DashboardView();
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AdminAppBar(
-        title: 'Dashboard',
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _reload,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+    return BlocListener<WorkspaceBloc, WorkspaceState>(
+      listenWhen: (previous, current) => previous.scopeId != current.scopeId,
+      listener: (context, workspace) {
+        context
+            .read<DashboardBloc>()
+            .add(DashboardLoadRequested(propertyId: workspace.scopeId));
+      },
+      child: BlocConsumer<DashboardBloc, DashboardState>(
+        listenWhen: (previous, current) =>
+            current.error != null &&
+            current.data != null &&
+            previous.error != current.error,
+        listener: (context, state) {
+          showSnack(context, state.error!, error: true);
+        },
+        builder: (context, state) {
+          final scopeId = context.watch<WorkspaceBloc>().state.scopeId;
+          final bloc = context.read<DashboardBloc>();
+
+          return Scaffold(
+            appBar: AdminAppBar(
+              title: 'Dashboard',
+              actions: [
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: () => bloc.add(
+                    DashboardLoadRequested(propertyId: scopeId, refresh: true),
+                  ),
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            body: switch (state.status) {
+              DashboardStatus.initial || DashboardStatus.loading
+                  when state.data == null =>
+                const LoadingState(label: 'Crunching numbers…'),
+              DashboardStatus.failure when state.data == null => ErrorState(
+                  message: state.error ?? 'Could not load dashboard',
+                  onRetry: () =>
+                      bloc.add(DashboardLoadRequested(propertyId: scopeId)),
+                ),
+              _ when state.data == null => const EmptyState(
+                  title: 'No dashboard data yet',
+                  icon: Icons.dashboard_outlined,
+                ),
+              _ => _DashboardBody(
+                  data: state.data!,
+                  onRefresh: () async {
+                    bloc.add(
+                      DashboardLoadRequested(propertyId: scopeId, refresh: true),
+                    );
+                    await waitForState(
+                      bloc,
+                      (next) => !next.refreshing && next.status != DashboardStatus.loading,
+                    );
+                  },
+                ),
+            },
+          );
+        },
       ),
-      body: AsyncView<Dashboard>(
-        future: _future ?? _load(),
-        onRetry: _reload,
-        loadingLabel: 'Crunching numbers…',
-        builder: (context, data) => RefreshIndicator(
-          onRefresh: () async => _reload(),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              _KpiGrid(kpis: data.kpis),
-              const SizedBox(height: 16),
-              _OpsSection(extras: data.extras),
-              const SizedBox(height: 16),
-              _TrendCard(
-                title: 'Occupancy trend',
-                subtitle: 'Last 6 months',
-                points: data.occupancyTrend,
-                valueSuffix: '%',
-              ),
-              const SizedBox(height: 12),
-              _TrendCard(
-                title: 'Revenue trend',
-                subtitle: 'Collected per month',
-                points: data.revenueTrend,
-                compactValues: true,
-              ),
-              const SizedBox(height: 12),
-              SectionCard(
-                title: 'Revenue forecast',
-                subtitle: 'Next 3 months based on active tenancies',
-                child: ForecastBars(points: data.revenueForecast),
-              ),
-              const SizedBox(height: 12),
-              SectionCard(
-                title: 'Outstanding dues',
-                subtitle: 'Aging of unpaid invoices',
-                child: BreakdownBars(
-                  points: data.duesAging,
-                  color: Theme.of(context).colorScheme.error,
-                  valueFormatter: (value) => inr(value, compact: true),
-                ),
-              ),
-              if (data.churnReasons.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                SectionCard(
-                  title: 'Churn reasons',
-                  subtitle: 'Why residents moved out',
-                  child: BreakdownBars(
-                    points: data.churnReasons,
-                    color: Theme.of(context).colorScheme.tertiary,
-                  ),
-                ),
-              ],
-              if (data.propertyBreakdown.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                SectionCard(
-                  title: 'Property breakdown',
-                  subtitle: 'Occupancy and revenue per building',
-                  child: Column(
-                    children: [
-                      for (final property in data.propertyBreakdown)
-                        _PropertyRow(property: property),
-                    ],
-                  ),
-                ),
-              ],
-            ],
+    );
+  }
+}
+
+class _DashboardBody extends StatelessWidget {
+  const _DashboardBody({required this.data, required this.onRefresh});
+
+  final Dashboard data;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          _KpiGrid(kpis: data.kpis),
+          const SizedBox(height: 16),
+          _OpsSection(extras: data.extras),
+          const SizedBox(height: 16),
+          _TrendCard(
+            title: 'Occupancy trend',
+            subtitle: 'Last 6 months',
+            points: data.occupancyTrend,
+            valueSuffix: '%',
           ),
-        ),
+          const SizedBox(height: 12),
+          _TrendCard(
+            title: 'Revenue trend',
+            subtitle: 'Collected per month',
+            points: data.revenueTrend,
+            compactValues: true,
+          ),
+          const SizedBox(height: 12),
+          SectionCard(
+            title: 'Revenue forecast',
+            subtitle: 'Next 3 months based on active tenancies',
+            child: ForecastBars(points: data.revenueForecast),
+          ),
+          const SizedBox(height: 12),
+          SectionCard(
+            title: 'Outstanding dues',
+            subtitle: 'Aging of unpaid invoices',
+            child: BreakdownBars(
+              points: data.duesAging,
+              color: Theme.of(context).colorScheme.error,
+              valueFormatter: (value) => inr(value, compact: true),
+            ),
+          ),
+          if (data.churnReasons.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SectionCard(
+              title: 'Churn reasons',
+              subtitle: 'Why residents moved out',
+              child: BreakdownBars(
+                points: data.churnReasons,
+                color: Theme.of(context).colorScheme.tertiary,
+              ),
+            ),
+          ],
+          if (data.propertyBreakdown.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SectionCard(
+              title: 'Property breakdown',
+              subtitle: 'Occupancy and revenue per building',
+              child: Column(
+                children: [
+                  for (final property in data.propertyBreakdown)
+                    _PropertyRow(property: property),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -133,6 +178,7 @@ class _KpiGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.of(context);
     final tiles = <Widget>[
       KpiTile(
         label: 'Occupancy',
@@ -157,7 +203,7 @@ class _KpiGrid extends StatelessWidget {
         label: 'Net profit',
         value: inr(kpis.netProfit, compact: true),
         icon: Icons.savings_outlined,
-        tint: const Color(0xFF15803D),
+        tint: semantic.success,
         caption: '${inr(kpis.monthlyExpenses, compact: true)} expenses',
       ),
       KpiTile(
@@ -170,7 +216,7 @@ class _KpiGrid extends StatelessWidget {
         label: 'Open tickets',
         value: '${kpis.openTickets}',
         icon: Icons.build_outlined,
-        tint: const Color(0xFFB45309),
+        tint: semantic.warning,
         caption: 'Awaiting resolution',
       ),
     ];

@@ -1,3 +1,4 @@
+import 'package:admin_app/blocs/access_bloc.dart';
 import 'package:admin_app/blocs/auth_bloc.dart';
 import 'package:admin_app/blocs/workspace_bloc.dart';
 import 'package:admin_app/screens/more/activity_log_screen.dart';
@@ -37,14 +38,27 @@ Future<FakeAdapter> pumpScreen(
   final services = AppServices(client: client, tokenStore: store);
 
   await tester.pumpWidget(
-    MultiBlocProvider(
-      providers: [
-        BlocProvider(create: (_) => AuthBloc(services)),
-        BlocProvider(create: (_) => WorkspaceBloc(services)),
-      ],
-      child: ServicesScope(
-        services: services,
-        child: MaterialApp(home: child),
+    ServicesScope(
+      services: services,
+      child: MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<AppServices>.value(value: services),
+          RepositoryProvider<AuthRepository>.value(value: services.auth),
+          RepositoryProvider<PropertyRepository>.value(value: services.properties),
+          RepositoryProvider<DashboardRepository>.value(value: services.dashboard),
+          RepositoryProvider<AccessRepository>.value(value: services.access),
+        ],
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider(create: (_) => AuthBloc(services)),
+            BlocProvider(create: (_) => WorkspaceBloc(services)),
+            BlocProvider(
+              create: (_) =>
+                  AccessBloc(services.access)..add(const AccessLoadRequested()),
+            ),
+          ],
+          child: MaterialApp(home: child),
+        ),
       ),
     ),
   );
@@ -123,7 +137,9 @@ void main() {
       );
 
       expect(find.text('Maintenance tickets'), findsOneWidget);
-      expect(find.text('Activity log'), findsOneWidget);
+      expect(find.text('Visitors'), findsOneWidget);
+      expect(find.text('My inbox'), findsOneWidget);
+      expect(find.text('Activity log'), findsNothing);
       expect(find.text('Staff & attendance'), findsNothing);
       expect(find.text('Reports'), findsNothing);
       expect(find.text('App settings'), findsNothing);
